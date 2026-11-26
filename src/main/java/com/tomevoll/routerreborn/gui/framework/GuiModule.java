@@ -11,8 +11,6 @@ import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.ItemStack;
-import net.minecraftforge.api.distmarker.Dist;
-import net.minecraftforge.api.distmarker.OnlyIn;
 
 /**
  * One tab of a modular GUI.
@@ -73,7 +71,6 @@ public abstract class GuiModule {
 	}
 
 	/** The client-side view; the default draws nothing but the slot frames. */
-	@OnlyIn(Dist.CLIENT)
 	public ModuleView createView() {
 		return new ModuleView(this);
 	}

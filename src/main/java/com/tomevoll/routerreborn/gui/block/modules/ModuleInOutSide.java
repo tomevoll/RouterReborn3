@@ -12,8 +12,6 @@ import com.tomevoll.routerreborn.gui.framework.client.ModuleView;
 
 import net.minecraft.core.Direction;
 import net.minecraft.world.item.ItemStack;
-import net.minecraftforge.api.distmarker.Dist;
-import net.minecraftforge.api.distmarker.OnlyIn;
 
 /**
  * Router in/out configuration: extract or output, on a side or into a slot index, plus the in/out filter slot (index 0
@@ -44,7 +42,6 @@ public class ModuleInOutSide extends GuiModule {
 	}
 
 	@Override
-	@OnlyIn(Dist.CLIENT)
 	public ModuleView createView() {
 		return new InOutSideView(this);
 	}

@@ -14,8 +14,6 @@ import com.tomevoll.routerreborn.gui.framework.client.ModuleView;
 import net.minecraft.core.Direction;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
-import net.minecraftforge.api.distmarker.Dist;
-import net.minecraftforge.api.distmarker.OnlyIn;
 
 /** Redstone mode selection tab. The tile lists its modes in {@link IGuiRedstoneTile#RegisterRedstoneModes}. */
 public class ModuleRedstone extends GuiModule {
@@ -48,7 +46,6 @@ public class ModuleRedstone extends GuiModule {
 	}
 
 	@Override
-	@OnlyIn(Dist.CLIENT)
 	public ModuleView createView() {
 		return new RedstoneView(this);
 	}

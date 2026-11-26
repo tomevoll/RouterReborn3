@@ -16,8 +16,6 @@ import com.tomevoll.routerreborn.util.TileFilter;
 import net.minecraft.core.Direction;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.entity.BlockEntity;
-import net.minecraftforge.api.distmarker.Dist;
-import net.minecraftforge.api.distmarker.OnlyIn;
 
 /**
  * Selects which connected machines (by inventory name) the router visits, white/blacklist and visit-near mode.
@@ -79,7 +77,6 @@ public class ModuleMachineFilter extends GuiModule {
 	}
 
 	@Override
-	@OnlyIn(Dist.CLIENT)
 	public ModuleView createView() {
 		return new MachineFilterView(this);
 	}

@@ -12,8 +12,6 @@ import com.tomevoll.routerreborn.gui.framework.client.ModuleView;
 import net.minecraft.core.Direction;
 import net.minecraft.world.Container;
 import net.minecraft.world.item.ItemStack;
-import net.minecraftforge.api.distmarker.Dist;
-import net.minecraftforge.api.distmarker.OnlyIn;
 
 /** Processing machine (furnace): input slot 0, output slot 1, progress arrow and energy bar. */
 public class ModuleProcess extends GuiModule {
@@ -32,7 +30,6 @@ public class ModuleProcess extends GuiModule {
 	}
 
 	@Override
-	@OnlyIn(Dist.CLIENT)
 	public ModuleView createView() {
 		return new MachineView(this, this.machine, MachineView.Bar.PROGRESS);
 	}

@@ -10,8 +10,6 @@ import com.tomevoll.routerreborn.gui.framework.client.ModuleView;
 
 import net.minecraft.core.Direction;
 import net.minecraft.world.item.ItemStack;
-import net.minecraftforge.api.distmarker.Dist;
-import net.minecraftforge.api.distmarker.OnlyIn;
 
 /** Selects the side a machine ejects to (or none). */
 public class ModuleEject extends GuiModule {
@@ -38,7 +36,6 @@ public class ModuleEject extends GuiModule {
 	}
 
 	@Override
-	@OnlyIn(Dist.CLIENT)
 	public ModuleView createView() {
 		return new EjectView(this);
 	}

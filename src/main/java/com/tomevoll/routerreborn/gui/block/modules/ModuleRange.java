@@ -11,8 +11,6 @@ import com.tomevoll.routerreborn.gui.framework.client.ModuleView;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.ItemStack;
-import net.minecraftforge.api.distmarker.Dist;
-import net.minecraftforge.api.distmarker.OnlyIn;
 
 /** Work area selection: range per horizontal direction, Y offset, show range, destroy fluid, restart. */
 public class ModuleRange extends GuiModule {
@@ -74,7 +72,6 @@ public class ModuleRange extends GuiModule {
 	}
 
 	@Override
-	@OnlyIn(Dist.CLIENT)
 	public ModuleView createView() {
 		return new RangeView(this);
 	}

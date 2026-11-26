@@ -10,8 +10,6 @@ import com.tomevoll.routerreborn.items.ItemChestUpgradeAdvancedEject;
 import com.tomevoll.routerreborn.items.ItemChestUpgradeBase;
 
 import net.minecraft.world.item.ItemStack;
-import net.minecraftforge.api.distmarker.Dist;
-import net.minecraftforge.api.distmarker.OnlyIn;
 
 /**
  * Item GUI of the advanced eject/extract upgrades: 9 filter slots and the face of the target inventory
@@ -42,7 +40,6 @@ public class ItemGuiAdvancedEject extends GuiModule {
 	}
 
 	@Override
-	@OnlyIn(Dist.CLIENT)
 	public ModuleView createView() {
 		return new ItemAdvancedEjectView(this);
 	}

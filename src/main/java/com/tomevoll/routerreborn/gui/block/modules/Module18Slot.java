@@ -10,8 +10,6 @@ import com.tomevoll.routerreborn.gui.framework.client.ModuleView;
 import net.minecraft.core.Direction;
 import net.minecraft.world.Container;
 import net.minecraft.world.item.ItemStack;
-import net.minecraftforge.api.distmarker.Dist;
-import net.minecraftforge.api.distmarker.OnlyIn;
 
 /**
  * 18 container slots (0-17) as a 6x3 grid, or split into two 3x3 grids (slots 0-8 right, 9-17 left), optional energy
@@ -52,7 +50,6 @@ public class Module18Slot extends GuiModule {
 	}
 
 	@Override
-	@OnlyIn(Dist.CLIENT)
 	public ModuleView createView() {
 		return new MachineView(this, this.machine, MachineView.Bar.NONE);
 	}

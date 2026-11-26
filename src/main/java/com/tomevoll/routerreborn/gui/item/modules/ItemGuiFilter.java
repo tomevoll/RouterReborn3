@@ -9,8 +9,6 @@ import com.tomevoll.routerreborn.gui.item.modules.client.ItemFilterView;
 import com.tomevoll.routerreborn.items.ItemChestUpgradeBase;
 
 import net.minecraft.world.item.ItemStack;
-import net.minecraftforge.api.distmarker.Dist;
-import net.minecraftforge.api.distmarker.OnlyIn;
 
 /**
  * Item GUI of the item filter / void upgrade: the 9 list slots and a blacklist checkbox. Settings are read from and
@@ -49,7 +47,6 @@ public class ItemGuiFilter extends GuiModule {
 	}
 
 	@Override
-	@OnlyIn(Dist.CLIENT)
 	public ModuleView createView() {
 		return new ItemFilterView(this);
 	}

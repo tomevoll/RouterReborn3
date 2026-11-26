@@ -6,6 +6,7 @@
     32
   ],
   "textures": {
-    "4": "routerreborn:block/conduit/connectoro"
+    "4": "routerreborn:block/conduit/connectoro",
+    "particle": "routerreborn:block/conduit/connectoro"
   }
 }

@@ -10,8 +10,6 @@ import com.tomevoll.routerreborn.gui.framework.client.ModuleView;
 import net.minecraft.core.Direction;
 import net.minecraft.world.Container;
 import net.minecraft.world.item.ItemStack;
-import net.minecraftforge.api.distmarker.Dist;
-import net.minecraftforge.api.distmarker.OnlyIn;
 
 /** 3x3 grid (container slots 0-8) plus one extra slot (9), optional energy bar. */
 public class Module10Slot extends GuiModule {
@@ -35,7 +33,6 @@ public class Module10Slot extends GuiModule {
 	}
 
 	@Override
-	@OnlyIn(Dist.CLIENT)
 	public ModuleView createView() {
 		return new MachineView(this, this.machine, MachineView.Bar.NONE);
 	}

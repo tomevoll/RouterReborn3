@@ -6,8 +6,6 @@ import com.tomevoll.routerreborn.gui.framework.client.ModuleView;
 import com.tomevoll.routerreborn.gui.item.modules.client.ItemAdvancedFilterView;
 
 import net.minecraft.world.item.ItemStack;
-import net.minecraftforge.api.distmarker.Dist;
-import net.minecraftforge.api.distmarker.OnlyIn;
 
 /** Item GUI of the advanced item filter: blacklist plus "use meta" / "use NBT" checkboxes. */
 public class ItemGuiAdvancedFilter extends ItemGuiFilter {
@@ -32,7 +30,6 @@ public class ItemGuiAdvancedFilter extends ItemGuiFilter {
 	}
 
 	@Override
-	@OnlyIn(Dist.CLIENT)
 	public ModuleView createView() {
 		return new ItemAdvancedFilterView(this);
 	}

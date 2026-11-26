@@ -25,11 +25,8 @@ import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.inventory.ResultSlot;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
-import net.minecraftforge.api.distmarker.Dist;
-import net.minecraftforge.api.distmarker.OnlyIn;
 
 /** Storage terminal screen: search box + scrolling storage grid above a 3x3 crafting grid, with the recipe book. */
-@OnlyIn(Dist.CLIENT)
 public class ScreenGridBase extends AbstractRecipeBookScreen<ContainerGridBase> {
 	// old GUI size; AbstractRecipeBookScreen fixes imageWidth/imageHeight at 176 x 166, so the layout uses these
 	private static final int					XSIZE			= 178;

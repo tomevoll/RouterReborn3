@@ -13,8 +13,6 @@ import com.tomevoll.routerreborn.tileentity.TileConduit;
 
 import net.minecraft.core.Direction;
 import net.minecraft.world.item.ItemStack;
-import net.minecraftforge.api.distmarker.Dist;
-import net.minecraftforge.api.distmarker.OnlyIn;
 
 /** Conduit connector mode: extract (input) or output. Value 0 of the tile's {@link IFakeInventory} for this side. */
 public class ModuleInputOutput extends GuiModule {
@@ -37,7 +35,6 @@ public class ModuleInputOutput extends GuiModule {
 	}
 
 	@Override
-	@OnlyIn(Dist.CLIENT)
 	public ModuleView createView() {
 		return new InputOutputView(this);
 	}

@@ -5,13 +5,13 @@
     32
   ],
   "textures": {
-    "0": "routerreborn:item/pickaxe",
+    "0": "routerreborn:block/quarry_pickaxe",
     "top": "routerreborn:block/furnace/top",
     "bottom": "routerreborn:block/furnace/bottom",
     "bottom_side": "routerreborn:block/furnace/bottom_side",
     "top_side": "routerreborn:block/furnace/top_side",
     "lamp": "routerreborn:block/furnace/lampoff",
-    "particle": "routerreborn:item/pickaxe"
+    "particle": "routerreborn:block/quarry_pickaxe"
   },
   "elements": [
     {

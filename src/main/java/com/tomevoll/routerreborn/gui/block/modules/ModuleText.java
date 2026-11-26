@@ -9,8 +9,6 @@ import com.tomevoll.routerreborn.gui.framework.client.ModuleView;
 
 import net.minecraft.core.Direction;
 import net.minecraft.world.item.ItemStack;
-import net.minecraftforge.api.distmarker.Dist;
-import net.minecraftforge.api.distmarker.OnlyIn;
 
 /** A tab that only shows a text (used for installed upgrades, usually removable). */
 public class ModuleText extends GuiModule {
@@ -31,7 +29,6 @@ public class ModuleText extends GuiModule {
 	}
 
 	@Override
-	@OnlyIn(Dist.CLIENT)
 	public ModuleView createView() {
 		return new TextView(this);
 	}

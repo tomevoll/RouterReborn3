@@ -13,8 +13,6 @@ import com.tomevoll.routerreborn.gui.framework.client.ModuleView;
 
 import net.minecraft.core.Direction;
 import net.minecraft.world.item.ItemStack;
-import net.minecraftforge.api.distmarker.Dist;
-import net.minecraftforge.api.distmarker.OnlyIn;
 
 /**
  * Item filter of one side: 9 filter slots and the filter options, all stored in the tile's {@link IFakeInventory}
@@ -65,7 +63,6 @@ public class ModuleItemFilter extends GuiModule {
 	}
 
 	@Override
-	@OnlyIn(Dist.CLIENT)
 	public ModuleView createView() {
 		return new ItemFilterView(this);
 	}
