@@ -139,7 +139,7 @@ public class ScreenGridBase extends AbstractRecipeBookScreen<ContainerGridBase> 
 		this.addRenderableWidget(this.btnClear);
 
 		// settings toolbar on the left of the panel (AE2 style)
-		this.btnRows = new TerminalSizeButton(this.leftPos - 14, this.topPos + panelTop(), mode == 0, this.rows, this::cycleRows);
+		this.btnRows = new TerminalSizeButton(this.leftPos - 15, this.topPos + panelTop() + 7, mode == 0, this.rows, this::cycleRows);
 		this.btnRows.visible = !this.recipeBook.isVisible();
 		this.addRenderableWidget(this.btnRows);
 
@@ -157,7 +157,7 @@ public class ScreenGridBase extends AbstractRecipeBookScreen<ContainerGridBase> 
 		this.searchField.setX(this.leftPos + 81);
 		this.btnClear.setX(this.leftPos + 85);
 		if (this.btnRows != null) {
-			this.btnRows.setX(this.leftPos - 14);
+			this.btnRows.setX(this.leftPos - 15);
 			this.btnRows.visible = !this.recipeBook.isVisible();
 		}
 	}
@@ -173,7 +173,13 @@ public class ScreenGridBase extends AbstractRecipeBookScreen<ContainerGridBase> 
 		// covers their bottom edge and they look attached
 		final int tabTop = t + panelTop() - TAB_H;
 		raised(g, this.searchField.getX() - 4, tabTop, this.searchField.getWidth() + 8, TAB_H + 2);
+		// settings tab on the left edge holding the size button (drawn before the panel so they merge)
+		final boolean leftTab = this.btnRows != null && this.btnRows.visible;
+		if (leftTab)
+			raised(g, l - 18, t + panelTop() + 4, 24, 22);
 		raised(g, l + 4, t + panelTop(), XSIZE - 8, panelHeight());
+		if (leftTab)
+			g.fill(l + 3, t + panelTop() + 4, l + 5, t + panelTop() + 26, RAISED_FILL);
 		g.fill(this.searchField.getX() - 4, t + panelTop() - 1, this.searchField.getX() + this.searchField.getWidth() + 4, t + panelTop() + 1, RAISED_FILL);
 		// scrollbar strip on the right, merged with the main panel (no seam line between them)
 		final int stripH = 78 + this.extra;
@@ -423,7 +429,7 @@ public class ScreenGridBase extends AbstractRecipeBookScreen<ContainerGridBase> 
 
 	@Override
 	protected boolean hasClickedOutside(double mouseX, double mouseY, int guiLeftIn, int guiTopIn) {
-		final double left = 4;
+		final double left = this.btnRows != null && this.btnRows.visible ? -18 : 4;
 		final double top = panelTop() - TAB_H;
 		final double right = left + XSIZE - 8 + STRIP_W;
 		final double bottom = panelTop() + panelHeight();

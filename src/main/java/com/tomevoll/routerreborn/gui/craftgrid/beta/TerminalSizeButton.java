@@ -14,9 +14,12 @@ import net.minecraft.network.chat.Component;
  * "auto" (fill the window).
  */
 public class TerminalSizeButton extends AbstractButton {
-	private static final int	BG		= 0xFFC6C6C6;
-	private static final int	BG_HOV	= 0xFFD8E0F0;
-	private static final int	ICON	= 0xFF3C3C3C;
+	// same look as the mod's FlatButton
+	private static final int	BG		= 0xFFADB6C1;
+	private static final int	BG_HOV	= 0xFF7C95C0;
+	private static final int	LINE	= 0xFF333333;
+	private static final int	LINE_HOV	= 0xFF111111;
+	private static final int	ICON	= 0xFF1E1E1E;
 
 	private final boolean		auto;
 	private final int			rows;
@@ -40,11 +43,11 @@ public class TerminalSizeButton extends AbstractButton {
 	protected void extractContents(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
 		final int x = this.getX(), y = this.getY();
 		g.fill(x, y, x + 16, y + 16, this.isHovered() ? BG_HOV : BG);
-		GuiDraw.border3D(g, x, y, 16, 16, false, false);
+		GuiDraw.thinOutline(g, x, y, 16, 16, this.isHovered() ? LINE_HOV : LINE);
 
-		// icon in half-pixel units inside a 24x24 area (x+4..x+12)
+		// icon in half-pixel units: a 24x24 area centred in the 16x16 button (x+2..x+14)
 		g.pose().pushMatrix();
-		g.pose().translate(x + 4, y + 4);
+		g.pose().translate(x + 2, y + 2);
 		g.pose().scale(0.5f, 0.5f);
 		if (this.auto) {
 			// up arrow, shaft, down arrow
