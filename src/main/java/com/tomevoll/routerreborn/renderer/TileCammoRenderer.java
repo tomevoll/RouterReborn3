@@ -23,7 +23,7 @@ import net.minecraft.world.phys.Vec3;
 /**
  * Conduits: while the player holds the camouflage item, a camouflaged conduit shows its real model (see
  * {@link CamoBlockStateModel}) and this draws a translucent "ghost" box around the block so the camouflaged space is still
- * visible. Faces towards other camouflaged conduits are skipped ({@link ICammo#shouldRender(Direction)}).
+ * visible. Faces towards other camouflaged conduits and solid blocks are skipped ({@link ICammo#shouldRender(Direction)}).
  */
 public class TileCammoRenderer<T extends BlockEntity> implements BlockEntityRenderer<T, TileCammoRenderer.State> {
 	public static final Identifier BLANK = Identifier.fromNamespaceAndPath(RouterReborn.MODID, "textures/block/blank.png");
@@ -53,6 +53,11 @@ public class TileCammoRenderer<T extends BlockEntity> implements BlockEntityRend
 		final int sides = state.sides;
 		final int light = state.lightCoords;
 		final int color = 0x80FFFFFF; // alpha 0.5
+		// shrink a hair so no face is ever coplanar with a neighbouring block's face (z-fighting)
+		poseStack.pushPose();
+		poseStack.translate(0.5f, 0.5f, 0.5f);
+		poseStack.scale(0.996f, 0.996f, 0.996f);
+		poseStack.translate(-0.5f, -0.5f, -0.5f);
 		collector.submitCustomGeometry(poseStack, RenderTypes.entityTranslucent(BLANK), (pose, buffer) -> {
 			if ((sides & (1 << Direction.NORTH.ordinal())) != 0)
 				face(buffer, pose, color, light, 0, 0, 0, 0, 1, 0, 1, 1, 0, 1, 0, 0, 0, 0, -1);
@@ -67,6 +72,7 @@ public class TileCammoRenderer<T extends BlockEntity> implements BlockEntityRend
 			if ((sides & (1 << Direction.UP.ordinal())) != 0)
 				face(buffer, pose, color, light, 0, 1, 0, 0, 1, 1, 1, 1, 1, 1, 1, 0, 0, 1, 0);
 		});
+		poseStack.popPose();
 	}
 
 	private static void face(VertexConsumer buffer, PoseStack.Pose pose, int color, int light, float x0, float y0, float z0, float x1, float y1, float z1, float x2, float y2, float z2,

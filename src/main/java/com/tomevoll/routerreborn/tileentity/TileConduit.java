@@ -592,11 +592,15 @@ public abstract class TileConduit extends AbstractGuiTile implements TickableTil
 			final Player player = net.minecraft.client.Minecraft.getInstance().player;
 			final boolean holdsCammo = player != null && player.getMainHandItem().is(ModBlocks.ITEM_CAMMO.get());
 			if (holdsCammo) {
+				// ghost box faces: skip faces towards other camouflaged conduits (no inner walls) and towards solid
+				// blocks (they would z-fight with that block's face). Recomputed every tick while the item is held.
+				for (final Direction dir : Direction.values()) {
+					final BlockPos n = pos.relative(dir);
+					final BlockEntity tile = level.getBlockEntity(n);
+					final boolean camoNeighbour = tile instanceof ICammo c && c.hasCammo();
+					t.renderside[dir.ordinal()] = !camoNeighbour && !level.getBlockState(n).isSolidRender();
+				}
 				if (!t.cammoshow) {
-					for (final Direction dir : Direction.values()) {
-						final BlockEntity tile = level.getBlockEntity(pos.relative(dir));
-						t.renderside[dir.ordinal()] = !(tile instanceof ICammo c) || !c.hasCammo();
-					}
 					t.cammoshow = true;
 					rerender(level, pos, state);
 				}
