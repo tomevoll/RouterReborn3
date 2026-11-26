@@ -68,3 +68,20 @@ tasks.withType(JavaCompile).configureEach {
 base {
     archivesName = 'RouterReborn'
 }
+
+// Minecraft 26.x isn't obfuscated, so the normal jar already uses Mojang names. The -deobf jar holds the same classes
+// under the classifier dev workspaces expect; the -sources jar is for attaching sources in an IDE.
+java {
+    withSourcesJar()
+}
+
+tasks.register('deobfJar', Jar) {
+    archiveClassifier = 'deobf'
+    from sourceSets.main.output
+    duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+    manifest.from(tasks.named('jar', Jar).get().manifest)
+}
+
+tasks.named('build') {
+    dependsOn 'deobfJar'
+}
