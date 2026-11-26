@@ -4,6 +4,7 @@ import com.tomevoll.routerreborn.ModBlocks;
 import com.tomevoll.routerreborn.RouterReborn;
 import com.tomevoll.routerreborn.renderer.BarrelItemRenderer;
 import com.tomevoll.routerreborn.blocks.ColorHandler;
+import com.tomevoll.routerreborn.gui.block.modules.client.SideConfigBlockRenderer;
 import com.tomevoll.routerreborn.gui.craftgrid.beta.ScreenGridBase;
 import com.tomevoll.routerreborn.gui.framework.client.ModularScreen;
 import com.tomevoll.routerreborn.renderer.CamoBlockStateModel;
@@ -26,6 +27,7 @@ import net.minecraft.resources.Identifier;
 import net.minecraftforge.client.event.EntityRenderersEvent;
 import net.minecraftforge.client.event.ModelEvent;
 import net.minecraftforge.client.event.RegisterColorHandlersEvent;
+import net.minecraftforge.client.event.RegisterPictureInPictureRendererEvent;
 import net.minecraftforge.client.event.RenderHighlightEvent;
 import net.minecraftforge.eventbus.api.bus.BusGroup;
 import net.minecraftforge.fml.event.lifecycle.FMLClientSetupEvent;
@@ -48,6 +50,8 @@ public final class ClientSetup {
 		RegisterColorHandlersEvent.Block.BUS.addListener(ColorHandler::registerBlockColors);
 		ModelEvent.ModifyBakingResult.BUS.addListener(CamoBlockStateModel::onModifyBakingResult);
 		RenderHighlightEvent.Block.BUS.addListener(HighlightHandler::onHighlightBlock);
+		// 3D block in the side configuration tab (fired once, when the GuiRenderer is created)
+		RegisterPictureInPictureRendererEvent.BUS.addListener(e -> e.register(new SideConfigBlockRenderer()));
 	}
 
 	private static void clientSetup(FMLClientSetupEvent event) {
