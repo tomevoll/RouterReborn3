@@ -44,7 +44,7 @@ public class ScreenGridBase extends AbstractRecipeBookScreen<ContainerGridBase> 
 	/** Search tab spans the panel top: label at SEARCH_TAB_X + 4, input field from SEARCH_FIELD_X to the scrollbar. */
 	private static final int					SEARCH_TAB_X	= 8;
 	private static final int					SEARCH_FIELD_X	= 44;
-	private static final int					SEARCH_FIELD_W	= 125;
+	private static final int					SEARCH_FIELD_W	= 90;
 	/** Panel + tabs height without any storage rows. */
 	private static final int					PANEL_BOTTOM	= 187;
 	private static final int					BASE_HEIGHT		= PANEL_BOTTOM + 31 + TAB_H - 4 * 18;
