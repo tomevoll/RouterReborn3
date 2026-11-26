@@ -571,6 +571,40 @@ public class ContainerGridBase extends AbstractCraftingMenu {
 		}
 	}
 
+	/** Copies of the crafting grid, taken just before a craft consumes the ingredients. */
+	ItemStack[] snapshotGrid() {
+		final ItemStack[] out = new ItemStack[this.craftSlots.getContainerSize()];
+		for (int i = 0; i < out.length; i++)
+			out[i] = this.craftSlots.getItem(i).copy();
+		return out;
+	}
+
+	/**
+	 * Server: after a craft, every grid slot that ran out gets one more of the same ingredient, taken from the player's
+	 * inventory or, if it has none, from storage. Shift-clicking the result therefore keeps crafting from storage.
+	 */
+	void refillGrid(ItemStack[] before, Player player) {
+		if (player.level().isClientSide())
+			return;
+		final Inventory inv = player.getInventory();
+		for (int i = 0; i < before.length; i++) {
+			final ItemStack wanted = before[i];
+			if (wanted.isEmpty() || !this.craftSlots.getItem(i).isEmpty())
+				continue;
+			ItemStack got = ItemStack.EMPTY;
+			for (final ItemStack s : inv.getNonEquipmentItems())
+				if (!s.isEmpty() && ItemStack.isSameItemSameComponents(s, wanted)) {
+					got = s.split(1);
+					break;
+				}
+			if (got.isEmpty())
+				got = extractFromStorage(wanted.typeHolder(), wanted, 1);
+			if (!got.isEmpty())
+				this.craftSlots.setItem(i, got);
+		}
+		inv.setChanged();
+	}
+
 	/** Something was taken out of the result slot. */
 	public void onCraftin(Player player) {
 		if (player.level().isClientSide())
@@ -653,13 +687,13 @@ public class ContainerGridBase extends AbstractCraftingMenu {
 
 	private int moveIngredientToGrid(Slot target, Holder<Item> item, int count, Inventory inventory) {
 		final ItemStack existing = target.getItem();
-		ItemStack got = extractFromStorage(item, existing, count);
-		if (got.isEmpty()) {
-			final int slot = inventory.findSlotMatchingCraftingIngredient(item, existing);
-			if (slot == -1)
-				return 0;
+		// player inventory first, storage when the inventory doesn't have it
+		ItemStack got = ItemStack.EMPTY;
+		final int slot = inventory.findSlotMatchingCraftingIngredient(item, existing);
+		if (slot != -1)
 			got = inventory.removeItem(slot, count);
-		}
+		if (got.isEmpty())
+			got = extractFromStorage(item, existing, count);
 		if (got.isEmpty())
 			return 0;
 		if (existing.isEmpty())

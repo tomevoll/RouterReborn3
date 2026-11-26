@@ -17,6 +17,14 @@ public class CraftResultSlotEx extends ResultSlot {
 		this.player = player;
 	}
 
+	/** After the ingredients are used up, refill emptied grid slots (player inventory first, then storage). */
+	@Override
+	public void onTake(Player player, ItemStack carried) {
+		final ItemStack[] before = this.grid.snapshotGrid();
+		super.onTake(player, carried);
+		this.grid.refillGrid(before, player);
+	}
+
 	@Override
 	protected void checkTakeAchievements(ItemStack stack) {
 		super.checkTakeAchievements(stack);
