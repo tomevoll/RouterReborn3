@@ -42,7 +42,8 @@ public class ScreenGridBase extends AbstractRecipeBookScreen<ContainerGridBase> 
 	/** Height of the flip tabs (search box, row button) sticking up above the panel. */
 	private static final int					TAB_H			= 14;
 	/** Panel + tabs height without any storage rows. */
-	private static final int					BASE_HEIGHT		= 181 + 31 + TAB_H - 4 * 18;
+	private static final int					PANEL_BOTTOM	= 187;
+	private static final int					BASE_HEIGHT		= PANEL_BOTTOM + 31 + TAB_H - 4 * 18;
 
 	/** Storage rows shown, and how far (px) the panel grows upwards compared to the original 4 rows. */
 	private int									rows			= 4;
@@ -70,9 +71,9 @@ public class ScreenGridBase extends AbstractRecipeBookScreen<ContainerGridBase> 
 		return -31 - this.extra;
 	}
 
-	/** Panel bottom stays at y = 181 (below the hotbar). */
+	/** Panel bottom stays below the hotbar. */
 	private int panelHeight() {
-		return 181 - panelTop();
+		return PANEL_BOTTOM - panelTop();
 	}
 
 	private int scrollY() {
@@ -196,7 +197,9 @@ public class ScreenGridBase extends AbstractRecipeBookScreen<ContainerGridBase> 
 
 	@Override
 	protected void extractLabels(GuiGraphicsExtractor g, int xm, int ym) {
-		// the terminal has no labels
+		// GUI-relative (pose translated to leftPos/topPos)
+		g.text(this.font, Component.translatable("container.crafting"), 120, 50, GuiDraw.TEXT, false);
+		g.text(this.font, Component.translatable("container.inventory"), 9, 103, GuiDraw.TEXT, false);
 	}
 
 	/** GUI-relative (the pose is translated to leftPos/topPos here): draws the storage cells after the real slots. */

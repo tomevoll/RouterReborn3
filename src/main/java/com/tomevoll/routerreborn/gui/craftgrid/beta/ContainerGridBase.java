@@ -115,7 +115,7 @@ public class ContainerGridBase extends AbstractCraftingMenu {
 	}
 
 	private void addPlayerInvSlots() {
-		final int top = 106;
+		final int top = 112; // room for the "Inventory" label
 		final int left = 9;
 		for (int l = 0; l < 3; ++l)
 			for (int k = 0; k < 9; ++k)
@@ -124,7 +124,7 @@ public class ContainerGridBase extends AbstractCraftingMenu {
 
 	private void addHotbarSlots() {
 		final int left = 9;
-		final int top = 162;
+		final int top = 168;
 		for (int i = 0; i < 9; i++)
 			this.addSlot(new Slot(this.playerInventory, i, left + (i * 18), top));
 	}
