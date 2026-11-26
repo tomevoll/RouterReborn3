@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "iii",
+    "fFf",
+    "scs"
+  ],
+  "key": {
+    "i": "minecraft:iron_ingot",
+    "f": "minecraft:flint",
+    "F": "minecraft:furnace",
+    "s": "minecraft:stone",
+    "c": "routerreborn:coppercoil"
+  },
+  "result": {
+    "id": "routerreborn:pulverizer"
+  }
+}

@@ -16,6 +16,7 @@ import com.tomevoll.routerreborn.blocks.BlockHarvester;
 import com.tomevoll.routerreborn.blocks.BlockItemConduit;
 import com.tomevoll.routerreborn.blocks.BlockLamp;
 import com.tomevoll.routerreborn.blocks.BlockLight;
+import com.tomevoll.routerreborn.blocks.BlockPulverizer;
 import com.tomevoll.routerreborn.blocks.BlockQuarry;
 import com.tomevoll.routerreborn.blocks.BlockRouter;
 import com.tomevoll.routerreborn.blocks.BlockRouterConduit;
@@ -46,6 +47,7 @@ import com.tomevoll.routerreborn.tileentity.TileFurnace;
 import com.tomevoll.routerreborn.tileentity.TileGenerator;
 import com.tomevoll.routerreborn.tileentity.TileHarvester;
 import com.tomevoll.routerreborn.tileentity.TileItemConduit;
+import com.tomevoll.routerreborn.tileentity.TilePulverizer;
 import com.tomevoll.routerreborn.tileentity.TileQuarry;
 import com.tomevoll.routerreborn.tileentity.TileRouterConduit;
 import com.tomevoll.routerreborn.tileentity.TileSpecialChest;
@@ -131,6 +133,7 @@ public final class ModBlocks {
 
 	public static final RegistryObject<BlockFurnace>			FURNACE_BLOCK			= block("furnace", BlockFurnace::new, ModBlocks::machine);
 	public static final RegistryObject<BlockGenerator>			GENERATOR_BLOCK			= block("generator", BlockGenerator::new, ModBlocks::machine);
+	public static final RegistryObject<BlockPulverizer>			PULVERIZER_BLOCK		= block("pulverizer", BlockPulverizer::new, ModBlocks::machine);
 	public static final RegistryObject<BlockLamp>				LAMP_BLOCK				= block("lamp", BlockLamp::new, () -> metal(2.0f));
 	public static final RegistryObject<BlockLight>				LIGHT_BLOCK				= block("airlight", BlockLight::new, ModBlocks::lightAir);
 	public static final RegistryObject<BlockAirLightHor>		BLOCK_LIGHT_HOR			= block("airlighthor", BlockAirLightHor::new, ModBlocks::lightAir);
@@ -155,6 +158,7 @@ public final class ModBlocks {
 
 	public static final RegistryObject<BlockItem>	ITEM_FURNACE		= blockItem("furnace", FURNACE_BLOCK);
 	public static final RegistryObject<BlockItem>	ITEM_GENERATOR		= blockItem("generator", GENERATOR_BLOCK);
+	public static final RegistryObject<BlockItem>	ITEM_PULVERIZER		= blockItem("pulverizer", PULVERIZER_BLOCK);
 	public static final RegistryObject<BlockItem>	ITEM_LAMP			= blockItem("lamp", LAMP_BLOCK);
 	public static final RegistryObject<BlockItem>	ITEM_ITEMCONDUIT	= blockItem("itemconduit", ITEM_CONDUIT_BLOCK);
 	public static final RegistryObject<BlockItem>	ITEM_ENERGYCONDUIT	= blockItem("energyconduit", ENERGY_CONDUIT_BLOCK);
@@ -195,6 +199,7 @@ public final class ModBlocks {
 
 	public static final RegistryObject<BlockEntityType<TileFurnace>>			FURNACE_TILE			= blockEntity("furnace", TileFurnace::new, FURNACE_BLOCK);
 	public static final RegistryObject<BlockEntityType<TileGenerator>>			GENERATOR_TILE			= blockEntity("generator", TileGenerator::new, GENERATOR_BLOCK);
+	public static final RegistryObject<BlockEntityType<TilePulverizer>>		PULVERIZER_TILE			= blockEntity("pulverizer", TilePulverizer::new, PULVERIZER_BLOCK);
 	public static final RegistryObject<BlockEntityType<TileSpecialChest>>		CHEST_TILE				= blockEntity("specialchest", TileSpecialChest::new, SPECIALCHEST_BLOCK);
 	public static final RegistryObject<BlockEntityType<TileItemConduit>>		ITEM_CONDUIT_TILE		= blockEntity("itemconduit", TileItemConduit::new, ITEM_CONDUIT_BLOCK);
 	public static final RegistryObject<BlockEntityType<TileEnergyConduit>>		ENERGY_CONDUIT_TILE		= blockEntity("energyconduit", TileEnergyConduit::new, ENERGY_CONDUIT_BLOCK);

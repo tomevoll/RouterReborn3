@@ -1,0 +1,7 @@
+{
+  "parent": "routerreborn:block/furnace",
+  "textures": {
+    "fireplace": "routerreborn:block/pulverizer/grinder_off",
+    "lamp": "routerreborn:block/furnace/lampoff"
+  }
+}

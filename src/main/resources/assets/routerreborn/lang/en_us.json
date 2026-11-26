@@ -67,5 +67,6 @@
   "gui.routerreborn.terminal.size": "Terminal size",
   "gui.routerreborn.terminal.size.auto": "Auto: fill the window (%s rows)",
   "gui.routerreborn.terminal.size.rows": "%s rows",
-  "gui.routerreborn.terminal.search": "Search"
+  "gui.routerreborn.terminal.search": "Search",
+  "block.routerreborn.pulverizer": "Electric Pulverizer"
 }
