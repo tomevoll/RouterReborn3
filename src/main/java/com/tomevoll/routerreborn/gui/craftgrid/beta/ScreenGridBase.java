@@ -1,5 +1,6 @@
 package com.tomevoll.routerreborn.gui.craftgrid.beta;
 
+import com.tomevoll.routerreborn.ClientConfig;
 import java.util.Comparator;
 import java.util.Iterator;
 import java.util.Locale;
@@ -31,11 +32,19 @@ public class ScreenGridBase extends AbstractRecipeBookScreen<ContainerGridBase> 
 	// old GUI size; AbstractRecipeBookScreen fixes imageWidth/imageHeight at 176 x 166, so the layout uses these
 	private static final int					XSIZE			= 178;
 	private static final int					YSIZE			= 136;
-	private static final int					PANEL_TOP		= -YSIZE / 3;
-	private static final int					PANEL_HEIGHT	= YSIZE + (YSIZE / 3) * 2;
 	private static final int					RAISED_FILL		= 0xFFD2D2D2;
-	private static final int					SCROLL_X		= 172;
-	private static final int					SCROLL_Y		= -27;
+	private static final int					SCROLL_X		= 175;
+	private static final int					SCROLL_W		= 7;
+	private static final int					STRIP_W			= 10;
+	/** Row-count cycle of the size button; 0 = auto. */
+	private static final int[]					ROW_MODES		= { 0, 3, 4, 6, 8 };
+	/** Panel height without any storage rows (search box, crafting grid, inventory). */
+	private static final int					BASE_HEIGHT		= YSIZE + (YSIZE / 3) * 2 - 4 * 18;
+
+	/** Storage rows shown, and how far (px) the panel grows upwards compared to the original 4 rows. */
+	private int									rows			= 4;
+	private int									extra			= 0;
+	private FlatButton							btnRows;
 
 	private final RecipeBookComponent<?>		recipeBook;
 	private boolean								isScrolling;
@@ -53,12 +62,57 @@ public class ScreenGridBase extends AbstractRecipeBookScreen<ContainerGridBase> 
 		menu.scrollTo(0);
 	}
 
+	private int panelTop() {
+		return -YSIZE / 3 - this.extra;
+	}
+
+	private int panelHeight() {
+		return YSIZE + (YSIZE / 3) * 2 + this.extra;
+	}
+
+	private int scrollY() {
+		return -27 - this.extra;
+	}
+
+	private int trackHeight() {
+		return 18 * this.rows - 2;
+	}
+
+	private static int rowMode() {
+		try {
+			return ClientConfig.TERMINAL_ROWS.get();
+		} catch (final IllegalStateException e) {
+			return 0; // client config not loaded yet
+		}
+	}
+
+	private void cycleRows() {
+		final int mode = rowMode();
+		int next = ROW_MODES[0];
+		for (int i = 0; i < ROW_MODES.length; i++)
+			if (ROW_MODES[i] == mode) {
+				next = ROW_MODES[(i + 1) % ROW_MODES.length];
+				break;
+			}
+		ClientConfig.TERMINAL_ROWS.set(next);
+		ClientConfig.TERMINAL_ROWS.save();
+		this.rebuildWidgets();
+	}
+
 	@Override
 	protected void init() {
 		super.init();
-		this.topPos = (this.height - YSIZE) / 2;
+		// grid size: fixed from the client config, or as many rows as fit the window (AE2 style "auto")
+		final int mode = rowMode();
+		this.rows = mode > 0 ? mode : Mth.clamp((this.height - BASE_HEIGHT - 10) / 18, 3, 12);
+		this.extra = 18 * (this.rows - 4);
+		if (this.menu.gridRows != this.rows) {
+			this.menu.gridRows = this.rows;
+			this.menu.addGridSlots();
+		}
+		this.topPos = (this.height - panelHeight()) / 2 - panelTop();
 		final String oldSearch = this.searchField != null ? this.searchField.getValue() : "";
-		this.searchField = new EditBox(this.font, this.leftPos + 81, this.topPos - 40, 88, 9, Component.translatable("itemGroup.search"));
+		this.searchField = new EditBox(this.font, this.leftPos + 81, this.topPos - 40 - this.extra, 88, 9, Component.translatable("itemGroup.search"));
 		this.searchField.setMaxLength(50);
 		this.searchField.setBordered(false);
 		this.searchField.setTextColor(0xFFFFFFFF);
@@ -72,18 +126,25 @@ public class ScreenGridBase extends AbstractRecipeBookScreen<ContainerGridBase> 
 		this.btnClear.allowTooltip(false);
 		this.addRenderableWidget(this.btnClear);
 
+		this.btnRows = new FlatButton(this.leftPos + 9, this.topPos - 41 - this.extra, 30, 10, -1, 0, mode > 0 ? mode + " rows" : "Auto (" + this.rows + ")",
+				b -> this.cycleRows());
+		this.btnRows.allowTooltip(false);
+		this.addRenderableWidget(this.btnRows);
+
 		updateSearch(oldSearch.isEmpty());
 	}
 
 	@Override
 	protected ScreenPosition getRecipeBookButtonPosition() {
-		return new ScreenPosition(this.leftPos + 5, this.height / 2 - 3);
+		return new ScreenPosition(this.leftPos + 5, this.topPos + 65);
 	}
 
 	@Override
 	protected void onRecipeBookButtonClick() {
 		this.searchField.setX(this.leftPos + 81);
 		this.btnClear.setX(this.leftPos + 85);
+		if (this.btnRows != null)
+			this.btnRows.setX(this.leftPos + 9);
 	}
 
 	// ------------------------------------------------------------------ rendering
@@ -93,16 +154,18 @@ public class ScreenGridBase extends AbstractRecipeBookScreen<ContainerGridBase> 
 		super.extractBackground(g, mouseX, mouseY, partialTick);
 		final int l = this.leftPos, t = this.topPos;
 
-		raised(g, l + 4, t + PANEL_TOP, XSIZE - 8, PANEL_HEIGHT);
-		raised(g, l + XSIZE - 4, t + PANEL_TOP, 14, 92);
+		raised(g, l + 4, t + panelTop(), XSIZE - 8, panelHeight());
+		// scrollbar strip on the right, merged with the main panel (no seam line between them)
+		final int stripH = 92 + this.extra;
+		raised(g, l + XSIZE - 4, t + panelTop(), STRIP_W, stripH);
+		g.fill(l + XSIZE - 5, t + panelTop(), l + XSIZE - 3, t + panelTop() + stripH, RAISED_FILL);
 
 		// search box frame
 		GuiDraw.border3D(g, this.searchField.getX(), this.searchField.getY() - 2, this.searchField.getWidth(), this.searchField.getHeight() + 4, true, true);
 
 		// scroll bar track and thumb
-		final int rows = this.menu.gridRows;
-		GuiDraw.border3D(g, l + SCROLL_X, t + SCROLL_Y, 12, 16 * rows + 2 * (rows - 1), true, true);
-		raised(g, l + SCROLL_X + 1, t + SCROLL_Y + 1 + (int) (55 * this.menu.currentScroll), 10, 13);
+		GuiDraw.border3D(g, l + SCROLL_X, t + scrollY(), SCROLL_W, trackHeight(), true, true);
+		raised(g, l + SCROLL_X + 1, t + scrollY() + 1 + (int) ((trackHeight() - 15) * this.menu.currentScroll), SCROLL_W - 2, 13);
 
 		for (final Slot slot : this.menu.slots) {
 			if (slot instanceof ResultSlot)
@@ -312,8 +375,8 @@ public class ScreenGridBase extends AbstractRecipeBookScreen<ContainerGridBase> 
 	@Override
 	public boolean mouseDragged(MouseButtonEvent event, double dx, double dy) {
 		if (this.isScrolling) {
-			final int i = this.topPos + SCROLL_Y;
-			final int j = i + 90 - 18;
+			final int i = this.topPos + scrollY();
+			final int j = i + 18 * this.rows;
 			this.menu.currentScroll = Mth.clamp(((float) event.y() - i - 7.5F) / ((j - i) - 15.0F), 0.0F, 1.0F);
 			this.menu.scrollTo(this.menu.currentScroll);
 			return true;
@@ -330,20 +393,20 @@ public class ScreenGridBase extends AbstractRecipeBookScreen<ContainerGridBase> 
 
 	protected boolean isScrollBarHit(double x, double y) {
 		final int k = this.leftPos + SCROLL_X;
-		final int l = this.topPos + SCROLL_Y;
-		final int i1 = k + 14;
-		final int j1 = l + 90 - 18;
+		final int l = this.topPos + scrollY();
+		final int i1 = k + SCROLL_W + 2;
+		final int j1 = l + 18 * this.rows;
 		return x >= k && y >= l && x < i1 && y < j1;
 	}
 
 	@Override
 	protected boolean hasClickedOutside(double mouseX, double mouseY, int guiLeftIn, int guiTopIn) {
 		final double left = 4;
-		final double top = PANEL_TOP;
-		final double right = left + XSIZE - 8;
-		final double bottom = top + PANEL_HEIGHT;
+		final double top = panelTop();
+		final double right = left + XSIZE - 8 + STRIP_W;
+		final double bottom = top + panelHeight();
 		final double rx = mouseX - guiLeftIn, ry = mouseY - guiTopIn;
 		final boolean outside = rx < left || ry < top || rx >= right || ry >= bottom;
-		return outside && this.recipeBook.hasClickedOutside(mouseX, mouseY, this.leftPos, this.topPos + PANEL_TOP, XSIZE, PANEL_HEIGHT);
+		return outside && this.recipeBook.hasClickedOutside(mouseX, mouseY, this.leftPos, this.topPos + panelTop(), XSIZE, panelHeight());
 	}
 }

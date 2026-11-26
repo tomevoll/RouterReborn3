@@ -28,6 +28,7 @@ public final class RouterReborn {
 
 		ModBlocks.register(modBus);
 		context.registerConfig(ModConfig.Type.COMMON, Config.spec);
+		context.registerConfig(ModConfig.Type.CLIENT, ClientConfig.SPEC);
 
 		FMLCommonSetupEvent.getBus(modBus).addListener(this::setup);
 
