@@ -8,7 +8,7 @@
   ],
   "key": {
     "i": "minecraft:iron_ingot",
-    "b": "minecraft:iron_block",
+    "b": "routerreborn:battery",
     "s": "minecraft:stone",
     "c": "routerreborn:coppercoil"
   },

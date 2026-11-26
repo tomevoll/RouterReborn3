@@ -92,5 +92,6 @@
   "item.routerreborn.copper_dust": "Copper Dust",
   "gui.routerreborn.sideconfig.auto_pull": "Pull",
   "gui.routerreborn.sideconfig.auto_push": "Push",
-  "gui.routerreborn.sideconfig.auto_both": "Pull+push"
+  "gui.routerreborn.sideconfig.auto_both": "Pull+push",
+  "item.routerreborn.battery": "Battery"
 }

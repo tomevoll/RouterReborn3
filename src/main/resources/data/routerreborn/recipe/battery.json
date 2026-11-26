@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    " n ",
+    "crc",
+    "crc"
+  ],
+  "key": {
+    "n": "minecraft:iron_nugget",
+    "c": "minecraft:copper_ingot",
+    "r": "minecraft:redstone"
+  },
+  "result": {
+    "id": "routerreborn:battery"
+  }
+}

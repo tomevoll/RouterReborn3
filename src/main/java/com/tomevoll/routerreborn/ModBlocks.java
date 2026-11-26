@@ -193,6 +193,8 @@ public final class ModBlocks {
 	public static final RegistryObject<ItemCammo>						ITEM_CAMMO				= item("cammo", ItemCammo::new);
 	public static final RegistryObject<ItemCraftOnStick>				ITEM_CRAFTONSTICK		= item("craftonstick", ItemCraftOnStick::new);
 	public static final RegistryObject<Item>							ITEM_COPPERCOIL			= item("coppercoil", Item::new);
+	/** Crafting component only (like the copper coil). */
+	public static final RegistryObject<Item>							ITEM_BATTERY			= item("battery", Item::new);
 	public static final RegistryObject<Item>							IRON_DUST				= item("iron_dust", Item::new);
 	public static final RegistryObject<Item>							GOLD_DUST				= item("gold_dust", Item::new);
 	public static final RegistryObject<Item>							COPPER_DUST				= item("copper_dust", Item::new);

@@ -1,5 +1,7 @@
 package com.tomevoll.routerreborn.renderer;
 
+import org.joml.Matrix3f;
+import org.joml.Matrix4f;
 import org.jspecify.annotations.Nullable;
 
 import com.mojang.blaze3d.vertex.PoseStack;
@@ -137,8 +139,10 @@ public class TileBarrelRenderer implements BlockEntityRenderer<TileEntityBarrel,
 				poseStack.popPose();
 			} else if (!state.item.isEmpty()) {
 				poseStack.pushPose();
-				// flat item on the barrel front: flip the normal so it's lit from the front (as before)
-				poseStack.last().normal().scaling(1, -1, 1);
+				// normals = the pure rotation of the barrel front (no squash): faces are lit like world blocks seen from the
+				// front (top bright, sides darker), as in the inventory, instead of the squashed / flipped normals
+				final PoseStack.Pose last = poseStack.last();
+				last.normal().set(new Matrix4f(last.pose()).normalize3x3(new Matrix3f()));
 				state.item.submit(poseStack, collector, state.lightCoords, OverlayTexture.NO_OVERLAY, 0);
 				poseStack.popPose();
 			}
