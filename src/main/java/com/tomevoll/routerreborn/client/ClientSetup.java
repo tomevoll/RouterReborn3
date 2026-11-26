@@ -1,6 +1,8 @@
 package com.tomevoll.routerreborn.client;
 
 import com.tomevoll.routerreborn.ModBlocks;
+import com.tomevoll.routerreborn.RouterReborn;
+import com.tomevoll.routerreborn.renderer.BarrelItemRenderer;
 import com.tomevoll.routerreborn.blocks.ColorHandler;
 import com.tomevoll.routerreborn.gui.craftgrid.beta.ScreenGridBase;
 import com.tomevoll.routerreborn.gui.framework.client.ModularScreen;
@@ -19,6 +21,8 @@ import com.tomevoll.routerreborn.tileentity.TileSpecialChest;
 import com.tomevoll.routerreborn.tileentity.TileTreeFarm;
 
 import net.minecraft.client.gui.screens.MenuScreens;
+import net.minecraft.client.renderer.special.SpecialModelRenderers;
+import net.minecraft.resources.Identifier;
 import net.minecraftforge.client.event.EntityRenderersEvent;
 import net.minecraftforge.client.event.ModelEvent;
 import net.minecraftforge.client.event.RegisterColorHandlersEvent;
@@ -37,6 +41,8 @@ public final class ClientSetup {
 	}
 
 	public static void init(BusGroup modBus) {
+		// barrel item icon shows its contents (needs the access transformer on SpecialModelRenderers.ID_MAPPER)
+		SpecialModelRenderers.ID_MAPPER.put(Identifier.fromNamespaceAndPath(RouterReborn.MODID, "barrel_contents"), BarrelItemRenderer.Unbaked.MAP_CODEC);
 		FMLClientSetupEvent.getBus(modBus).addListener(ClientSetup::clientSetup);
 		EntityRenderersEvent.RegisterRenderers.BUS.addListener(ClientSetup::registerRenderers);
 		RegisterColorHandlersEvent.Block.BUS.addListener(ColorHandler::registerBlockColors);

@@ -1,6 +1,18 @@
 {
   "model": {
-    "type": "minecraft:model",
-    "model": "routerreborn:item/barrel_t3"
+    "type": "minecraft:composite",
+    "models": [
+      {
+        "type": "minecraft:model",
+        "model": "routerreborn:item/barrel_t3"
+      },
+      {
+        "type": "minecraft:special",
+        "base": "routerreborn:item/barrel_t3",
+        "model": {
+          "type": "routerreborn:barrel_contents"
+        }
+      }
+    ]
   }
 }

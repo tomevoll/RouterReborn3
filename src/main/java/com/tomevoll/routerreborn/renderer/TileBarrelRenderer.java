@@ -111,11 +111,17 @@ public class TileBarrelRenderer implements BlockEntityRenderer<TileEntityBarrel,
 		poseStack.translate(0, 0, -0.45f);
 		poseStack.scale(0.55f, 0.55f, 0.01f);
 		poseStack.rotateDegrees(Axis.YP, 180f);
+		submitFront(state, poseStack, collector, this.font);
+		poseStack.popPose();
+	}
+
+	/** Lock, stored item and the two text lines, in the barrel-front space set up by {@link #submit}. Shared with the item renderer. */
+	public static void submitFront(State state, PoseStack poseStack, SubmitNodeCollector collector, Font font) {
 
 		if (state.locked) {
 			poseStack.pushPose();
 			poseStack.translate(0, -1.4f, 0f);
-			this.submitLock(poseStack, collector, state.lightCoords, state.alpha);
+			submitLock(poseStack, collector, state.lightCoords, state.alpha);
 			poseStack.popPose();
 		}
 
@@ -146,37 +152,36 @@ public class TileBarrelRenderer implements BlockEntityRenderer<TileEntityBarrel,
 				poseStack.rotateDegrees(Axis.ZP, 180f);
 				poseStack.translate(0.0f, -0.82f, -5.2f);
 				poseStack.scale(0.02f, 0.02f, 1);
-				this.submitText(poseStack, collector, state.textTop, color, state.lightCoords);
+				submitText(font, poseStack, collector, state.textTop, color, state.lightCoords);
 				poseStack.popPose();
 
 				poseStack.translate(0, -1.4f, 0f);
 
 				if (state.textName != null) {
 					poseStack.pushPose();
-					final int width = this.font.width(state.textName);
+					final int width = font.width(state.textName);
 					poseStack.translate(0.0f, 0.71f, 5.2f);
 					final float scale = Math.min(1.5f / (width + 10), 0.02f);
 					poseStack.rotateDegrees(Axis.YP, 180f);
 					poseStack.rotateDegrees(Axis.ZP, 180f);
 					poseStack.scale(scale, scale, 1);
 					poseStack.translate(0, -(scale * 200f), 0);
-					this.submitText(poseStack, collector, state.textName, color, state.lightCoords);
+					submitText(font, poseStack, collector, state.textName, color, state.lightCoords);
 					poseStack.popPose();
 				}
 				poseStack.popPose();
 			}
 		}
-		poseStack.popPose();
 	}
 
-	private void submitText(PoseStack poseStack, SubmitNodeCollector collector, @Nullable String text, int color, int light) {
+	private static void submitText(Font font, PoseStack poseStack, SubmitNodeCollector collector, @Nullable String text, int color, int light) {
 		if (text == null || text.isEmpty())
 			return;
-		final float width = this.font.width(text);
+		final float width = font.width(text);
 		collector.submitText(poseStack, -width / 2f, 0.5f, FormattedCharSequence.forward(text, Style.EMPTY), false, Font.DisplayMode.POLYGON_OFFSET, light, color, 0, 0);
 	}
 
-	private void submitLock(PoseStack poseStack, SubmitNodeCollector collector, int light, float alpha) {
+	private static void submitLock(PoseStack poseStack, SubmitNodeCollector collector, int light, float alpha) {
 		poseStack.pushPose();
 		poseStack.translate(0.6f, 2.04f, 4.9f);
 		poseStack.scale(0.2f, 0.2f, 0.2f);
