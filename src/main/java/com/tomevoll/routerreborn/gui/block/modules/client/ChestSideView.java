@@ -22,8 +22,8 @@ public class ChestSideView extends ModuleView {
 		case SOUTH -> 0xFF3333AA;
 		case WEST -> 0xFFAA3333;
 		case EAST -> 0xFFAAAA33;
-		case UP -> 0xFFDDDDDD;
-		case DOWN -> 0xFF555555;
+		case UP -> 0xFF55CCDD;
+		case DOWN -> 0xFF996633;
 		};
 	}
 
@@ -33,10 +33,10 @@ public class ChestSideView extends ModuleView {
 		if (side == null)
 			return;
 		g.fill(8, 26, 16, 34, sideColor(side));
-		g.outline(8, 26, 8, 8, 0xFF202020);
+		GuiDraw.thinOutline(g, 8, 26, 8, 8, 0xFF202020);
 		g.text(this.font(), Component.translatable("gui.routerreborn.chestside.title", Component.translatable("gui.routerreborn.side." + side.getSerializedName())), 20, 26,
 				GuiDraw.TEXT, false);
-		int y = 37;
+		int y = 37; // two half-size lines between the title and the slots (slots start at y = 48)
 		for (final FormattedCharSequence line : this.font().split(Component.translatable("gui.routerreborn.chestside.hint"), 320)) {
 			g.pose().pushMatrix();
 			g.pose().translate(8, y);
@@ -44,6 +44,8 @@ public class ChestSideView extends ModuleView {
 			g.text(this.font(), line, 0, 0, GuiDraw.TEXT, false);
 			g.pose().popMatrix();
 			y += 5;
+			if (y > 42)
+				break;
 		}
 	}
 }
