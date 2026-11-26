@@ -48,8 +48,7 @@ public class SideConfigView extends ModuleView {
 	// kept in the view (not the widget) so the orientation survives a screen re-init / resize
 	private float					yaw			= Float.NaN;
 	private float					pitch		= 25.0F;
-	private GuiCheckbox				autoInput;
-	private GuiCheckbox				autoOutput;
+	private GuiCheckbox				auto;
 	private GuiCheckbox				whitelist;
 	private GuiCheckbox				matchComponents;
 	private GhostGrid				ghostGrid;
@@ -71,10 +70,8 @@ public class SideConfigView extends ModuleView {
 				b -> this.m.setFilterOption(this.m.whitelist, this.m.getSelectedFace(), b.selected), false), COL_X, 46);
 		this.matchComponents = this.add(new GuiCheckbox(0, 0, 48, 9, tr("match_components").getString(),
 				b -> this.m.setFilterOption(this.m.matchComponents, this.m.getSelectedFace(), b.selected), false), COL_X, 55);
-		this.autoInput = this.add(new GuiCheckbox(0, 0, 48, 9, tr("auto_input").getString(), b -> this.m.autoInput.set(b.selected), this.m.autoInput.get()),
-				COL_X, 66);
-		this.autoOutput = this.add(new GuiCheckbox(0, 0, 48, 9, tr("auto_output").getString(), b -> this.m.autoOutput.set(b.selected), this.m.autoOutput.get()),
-				COL_X, 75);
+		// automation of the selected face; the label says what it does for that face's mode
+		this.auto = this.add(new GuiCheckbox(0, 0, 48, 9, tr("auto_pull").getString(), b -> this.m.setAuto(this.m.getSelectedFace(), b.selected), false), COL_X, 66);
 		this.ghostGrid = this.add(new GhostGrid(), ModuleSideConfig.GRID_X - 1, ModuleSideConfig.GRID_Y - 1);
 		this.syncWidgets();
 	}
@@ -105,11 +102,15 @@ public class SideConfigView extends ModuleView {
 
 	/** Checkbox states from the synced values, visibility / activity from the selection. */
 	private void syncWidgets() {
-		if (this.autoInput == null)
+		if (this.auto == null)
 			return;
-		this.autoInput.setChecked(this.m.autoInput.get());
-		this.autoOutput.setChecked(this.m.autoOutput.get());
 		final int face = this.m.getSelectedFace();
+		final int mode = face < 0 ? ISideConfigTile.NONE : this.m.getMode(Direction.from3DDataValue(face));
+		this.auto.visible = mode != ISideConfigTile.NONE;
+		if (this.auto.visible) {
+			this.auto.setChecked(this.m.getAuto(face));
+			this.auto.setMessageString(tr(mode == ISideConfigTile.INPUT ? "auto_pull" : mode == ISideConfigTile.OUTPUT ? "auto_push" : "auto_both").getString());
+		}
 		final boolean filter = this.m.isFilterShown(face);
 		this.whitelist.visible = filter;
 		this.matchComponents.visible = filter;
@@ -126,6 +127,7 @@ public class SideConfigView extends ModuleView {
 	public void drawBackground(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
 		// called every frame while the tab is shown: keeps visibility right even right after a tab switch
 		this.syncWidgets();
+		g.fill(VIEW_X, VIEW_Y, VIEW_X + VIEW_SIZE, VIEW_Y + VIEW_SIZE, 0xFF000000); // black backdrop behind the 3D view
 		GuiDraw.border3D(g, VIEW_X - 1, VIEW_Y - 1, VIEW_SIZE + 2, VIEW_SIZE + 2, true, false);
 	}
 

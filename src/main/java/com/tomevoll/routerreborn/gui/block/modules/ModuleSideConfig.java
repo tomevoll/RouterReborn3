@@ -49,8 +49,9 @@ public class ModuleSideConfig extends GuiModule {
 	@SuppressWarnings("unchecked")
 	public final Synced<Integer>[]		matchComponents	= new Synced[6];
 	public Synced<Integer>				selected;
-	public Synced<Boolean>				autoInput;
-	public Synced<Boolean>				autoOutput;
+	/** Per-face automation (pull on input faces, push on output faces). */
+	@SuppressWarnings("unchecked")
+	public final Synced<Boolean>[]		auto			= new Synced[6];
 
 	public ModuleSideConfig(ISideConfigTile tile, @Nullable Direction side) {
 		super("sideconfig", new ItemStack(ModBlocks.ITEM_WRENCH.get()), side);
@@ -61,8 +62,8 @@ public class ModuleSideConfig extends GuiModule {
 	protected void setup(ModuleSetup s) {
 		for (final Direction d : Direction.values())
 			this.modes[d.get3DDataValue()] = s.syncInt(() -> this.tile.getSideMode(d), v -> this.tile.setSideMode(d, Math.floorMod(v, ISideConfigTile.MODES)));
-		this.autoInput = s.syncBool(this.tile::getAutoInput, this.tile::setAutoInput);
-		this.autoOutput = s.syncBool(this.tile::getAutoOutput, this.tile::setAutoOutput);
+		for (final Direction d : Direction.values())
+			this.auto[d.get3DDataValue()] = s.syncBool(() -> this.tile.getSideAuto(d), v -> this.tile.setSideAuto(d, v));
 		// starts at -1 (nothing selected) on the client too, instead of syncInt's default 0 (= Down)
 		this.selected = s.sync(ByteBufCodecs.VAR_INT, () -> this.selectedFace, v -> this.selectedFace = v >= 0 && v < 6 ? v : -1, -1, null);
 		if (this.tile instanceof final IFakeInventory fake)
@@ -110,10 +111,19 @@ public class ModuleSideConfig extends GuiModule {
 		this.selected.set(d == null ? -1 : d.get3DDataValue());
 	}
 
-	/** True if the face's filter is in use (the face is selected and accepts input). */
+	/** True if the face's filter is in use (the face is selected and is not None). Filters apply to input and output. */
 	public boolean isFilterShown(int face) {
-		return this.hasFilters() && face >= 0 && face == this.getSelectedFace()
-				&& ISideConfigTile.allowsInput(this.getMode(Direction.from3DDataValue(face)));
+		return this.hasFilters() && face >= 0 && face == this.getSelectedFace() && this.getMode(Direction.from3DDataValue(face)) != ISideConfigTile.NONE;
+	}
+
+	public boolean getAuto(int face) {
+		return face >= 0 && face < 6 && this.auto[face].get();
+	}
+
+	/** Client: toggle automation of a face. */
+	public void setAuto(int face, boolean value) {
+		if (face >= 0 && face < 6)
+			this.auto[face].set(value);
 	}
 
 	/** Filter option of a face ({@link #whitelist} or {@link #matchComponents}). */
@@ -147,7 +157,7 @@ public class ModuleSideConfig extends GuiModule {
 			return;
 		final int face = this.selectedFace;
 		final int slot = value & 15;
-		if (face < 0 || slot > 8 || !ISideConfigTile.allowsInput(this.tile.getSideMode(Direction.from3DDataValue(face))))
+		if (face < 0 || slot > 8 || this.tile.getSideMode(Direction.from3DDataValue(face)) == ISideConfigTile.NONE)
 			return;
 		// ghost slot: copy one of the carried item, never take it from the player
 		final ItemStack carried = this.menu().getCarried();

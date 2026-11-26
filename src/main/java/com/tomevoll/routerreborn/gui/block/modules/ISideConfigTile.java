@@ -18,15 +18,13 @@ public interface ISideConfigTile {
 
 	void setSideMode(Direction side, int mode);
 
-	/** Pull input from neighbouring inventories on input sides. */
-	boolean getAutoInput();
+	/**
+	 * Automation of one face: an input face pulls from the neighbouring inventory, an output face pushes into it, a
+	 * Both face does both. Each face also has its own item filter (see the tile's fake inventory).
+	 */
+	boolean getSideAuto(Direction side);
 
-	void setAutoInput(boolean value);
-
-	/** Push output into neighbouring inventories on output sides. */
-	boolean getAutoOutput();
-
-	void setAutoOutput(boolean value);
+	void setSideAuto(Direction side, boolean value);
 
 	/** The block shown in the 3D side configuration view. */
 	BlockState getConfigBlockState();

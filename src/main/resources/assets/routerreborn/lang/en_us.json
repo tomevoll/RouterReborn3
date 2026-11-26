@@ -68,11 +68,9 @@
   "gui.routerreborn.sideconfig.mode.input": "Input",
   "gui.routerreborn.sideconfig.mode.output": "Output",
   "gui.routerreborn.sideconfig.mode.both": "Both",
-  "gui.routerreborn.sideconfig.auto_input": "Auto input",
-  "gui.routerreborn.sideconfig.auto_output": "Auto output",
   "gui.routerreborn.sideconfig.front": "%s (Front)",
   "gui.routerreborn.sideconfig.no_face": "Click a face",
-  "gui.routerreborn.sideconfig.no_filter": "This face takes no input, so it has no filter",
+  "gui.routerreborn.sideconfig.no_filter": "Set this side to Input, Output or Both to give it a filter.",
   "gui.routerreborn.sideconfig.whitelist": "Whitelist",
   "gui.routerreborn.sideconfig.match_components": "Match data",
   "gui.routerreborn.chestside.title": "%s side upgrades",
@@ -90,5 +88,8 @@
   "block.routerreborn.pulverizer": "Electric Pulverizer",
   "item.routerreborn.iron_dust": "Iron Dust",
   "item.routerreborn.gold_dust": "Gold Dust",
-  "item.routerreborn.copper_dust": "Copper Dust"
+  "item.routerreborn.copper_dust": "Copper Dust",
+  "gui.routerreborn.sideconfig.auto_pull": "Auto pull",
+  "gui.routerreborn.sideconfig.auto_push": "Auto push",
+  "gui.routerreborn.sideconfig.auto_both": "Auto pull & push"
 }

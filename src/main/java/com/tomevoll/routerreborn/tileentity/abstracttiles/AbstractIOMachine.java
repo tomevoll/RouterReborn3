@@ -38,8 +38,8 @@ public abstract class AbstractIOMachine extends AbstractTileMachine implements I
 	private static final int	IO_INTERVAL	= 8;
 
 	protected final int[]		sideModes	= { BOTH, BOTH, BOTH, BOTH, BOTH, BOTH };
-	protected boolean			autoInput;
-	protected boolean			autoOutput;
+	/** Per face: pull (input faces) / push (output faces) automatically. */
+	protected final boolean[]	sideAuto	= new boolean[6];
 	/**
 	 * One filter per face (indexed by {@link Direction#get3DDataValue()}): restricts what auto-input pulls in through that
 	 * face. Empty filter = anything the machine can process.
@@ -80,24 +80,13 @@ public abstract class AbstractIOMachine extends AbstractTileMachine implements I
 	}
 
 	@Override
-	public boolean getAutoInput() {
-		return this.autoInput;
+	public boolean getSideAuto(Direction side) {
+		return this.sideAuto[side.get3DDataValue()];
 	}
 
 	@Override
-	public void setAutoInput(boolean value) {
-		this.autoInput = value;
-		this.setChanged();
-	}
-
-	@Override
-	public boolean getAutoOutput() {
-		return this.autoOutput;
-	}
-
-	@Override
-	public void setAutoOutput(boolean value) {
-		this.autoOutput = value;
+	public void setSideAuto(Direction side, boolean value) {
+		this.sideAuto[side.get3DDataValue()] = value;
 		this.setChanged();
 	}
 
@@ -125,12 +114,13 @@ public abstract class AbstractIOMachine extends AbstractTileMachine implements I
 	public boolean canPlaceItemThroughFace(int index, ItemStack stack, @Nullable Direction direction) {
 		if (index != this.inputSlot() || !this.canPlaceItem(index, stack))
 			return false;
-		return direction == null || ISideConfigTile.allowsInput(this.getSideMode(direction));
+		// pipes/conduits/hoppers: the face must take input and its filter must accept the item
+		return direction == null || ISideConfigTile.allowsInput(this.getSideMode(direction)) && this.filterAccepts(direction, stack);
 	}
 
 	@Override
 	public boolean canTakeItemThroughFace(int index, ItemStack stack, Direction direction) {
-		return index == this.outputSlot() && ISideConfigTile.allowsOutput(this.getSideMode(direction));
+		return index == this.outputSlot() && ISideConfigTile.allowsOutput(this.getSideMode(direction)) && this.filterAccepts(direction, stack);
 	}
 
 	// ---- auto input / output ---------------------------------------------------------------------------------
@@ -140,10 +130,15 @@ public abstract class AbstractIOMachine extends AbstractTileMachine implements I
 		super.tickServer();
 		if (this.level == null || (this.level.getGameTime() + this.worldPosition.asLong()) % IO_INTERVAL != 0)
 			return;
-		if (this.autoOutput)
-			this.pushOutput();
-		if (this.autoInput)
-			this.pullInput();
+		for (final Direction d : Direction.values()) {
+			if (!this.sideAuto[d.get3DDataValue()])
+				continue;
+			final int mode = this.getSideMode(d);
+			if (ISideConfigTile.allowsOutput(mode))
+				this.pushOutput(d);
+			if (ISideConfigTile.allowsInput(mode))
+				this.pullInput(d);
+		}
 	}
 
 	private @Nullable IItemHandler neighbour(Direction d) {
@@ -151,31 +146,27 @@ public abstract class AbstractIOMachine extends AbstractTileMachine implements I
 		return be == null ? null : be.getCapability(ForgeCapabilities.ITEM_HANDLER, d.getOpposite()).orElse(null);
 	}
 
-	private void pushOutput() {
-		for (final Direction d : Direction.values()) {
-			final ItemStack out = this.slots.get(this.outputSlot());
-			if (out.isEmpty())
-				return;
-			if (!ISideConfigTile.allowsOutput(this.getSideMode(d)))
-				continue;
-			final IItemHandler h = this.neighbour(d);
-			if (h == null)
-				continue;
-			final ItemStack rest = ItemHandlerHelper.insertItemStacked(h, out.copy(), false);
-			if (rest.getCount() != out.getCount()) {
-				this.slots.set(this.outputSlot(), rest);
-				this.setChanged();
-			}
+	/** Push the output through face d (if its filter accepts it). */
+	private void pushOutput(Direction d) {
+		final ItemStack out = this.slots.get(this.outputSlot());
+		if (out.isEmpty() || !this.filterAccepts(d, out))
+			return;
+		final IItemHandler h = this.neighbour(d);
+		if (h == null)
+			return;
+		final ItemStack rest = ItemHandlerHelper.insertItemStacked(h, out.copy(), false);
+		if (rest.getCount() != out.getCount()) {
+			this.slots.set(this.outputSlot(), rest);
+			this.setChanged();
 		}
 	}
 
-	private void pullInput() {
-		for (final Direction d : Direction.values()) {
-			if (!ISideConfigTile.allowsInput(this.getSideMode(d)))
-				continue;
+	/** Pull one batch of input through face d (filtered by that face). */
+	private void pullInput(Direction d) {
+		{
 			final IItemHandler h = this.neighbour(d);
 			if (h == null)
-				continue;
+				return;
 			for (int i = 0; i < h.getSlots(); i++) {
 				final ItemStack candidate = h.getStackInSlot(i);
 				if (candidate.isEmpty() || !this.filterAccepts(d, candidate) || !this.canPlaceItem(this.inputSlot(), candidate))
@@ -292,8 +283,12 @@ public abstract class AbstractIOMachine extends AbstractTileMachine implements I
 		final int[] modes = in.getIntArray("sideModes").orElse(null);
 		for (int i = 0; i < 6; i++)
 			this.sideModes[i] = modes != null && modes.length == 6 ? Math.floorMod(modes[i], MODES) : BOTH;
-		this.autoInput = in.getBooleanOr("autoInput", false);
-		this.autoOutput = in.getBooleanOr("autoOutput", false);
+		final int[] auto = in.getIntArray("sideAuto").orElse(null);
+		final boolean oldIn = in.getBooleanOr("autoInput", false), oldOut = in.getBooleanOr("autoOutput", false);
+		for (int i = 0; i < 6; i++)
+			this.sideAuto[i] = auto != null && auto.length == 6 ? auto[i] != 0
+					// worlds from before per-face automation: the old global toggles apply to matching faces
+					: ISideConfigTile.allowsInput(this.sideModes[i]) && oldIn || ISideConfigTile.allowsOutput(this.sideModes[i]) && oldOut;
 		if (in.child("ioFilter0").isPresent()) {
 			for (int i = 0; i < 6; i++) {
 				final ItemFilter f = this.filters[i];
@@ -311,8 +306,10 @@ public abstract class AbstractIOMachine extends AbstractTileMachine implements I
 	protected void saveAdditional(ValueOutput out) {
 		super.saveAdditional(out);
 		out.putIntArray("sideModes", this.sideModes.clone());
-		out.putBoolean("autoInput", this.autoInput);
-		out.putBoolean("autoOutput", this.autoOutput);
+		final int[] auto = new int[6];
+		for (int i = 0; i < 6; i++)
+			auto[i] = this.sideAuto[i] ? 1 : 0;
+		out.putIntArray("sideAuto", auto);
 		for (int i = 0; i < 6; i++)
 			this.filters[i].save(out.child("ioFilter" + i));
 	}
