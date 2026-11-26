@@ -55,5 +55,13 @@
   "gui.routerreborn.module.stackupgrade": "Stack Upgrade",
   "gui.routerreborn.module.sortupgrade": "Sort Upgrade",
   "gui.routerreborn.module.bandwidth": "Bandwidth Upgrade",
-  "gui.routerreborn.module.speed": "Speed Upgrade"
+  "gui.routerreborn.module.speed": "Speed Upgrade",
+  "gui.routerreborn.chestside.title": "%s side upgrades",
+  "gui.routerreborn.chestside.hint": "Upgrades placed here only act on this face of the chest (eject, extract, filter, void). Sneak + right-click another face to configure that side.",
+  "gui.routerreborn.side.north": "North",
+  "gui.routerreborn.side.south": "South",
+  "gui.routerreborn.side.east": "East",
+  "gui.routerreborn.side.west": "West",
+  "gui.routerreborn.side.up": "Top",
+  "gui.routerreborn.side.down": "Bottom"
 }

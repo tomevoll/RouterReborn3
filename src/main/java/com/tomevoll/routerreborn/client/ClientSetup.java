@@ -22,6 +22,7 @@ import net.minecraft.client.gui.screens.MenuScreens;
 import net.minecraftforge.client.event.EntityRenderersEvent;
 import net.minecraftforge.client.event.ModelEvent;
 import net.minecraftforge.client.event.RegisterColorHandlersEvent;
+import net.minecraftforge.client.event.RenderHighlightEvent;
 import net.minecraftforge.eventbus.api.bus.BusGroup;
 import net.minecraftforge.fml.event.lifecycle.FMLClientSetupEvent;
 
@@ -40,6 +41,7 @@ public final class ClientSetup {
 		EntityRenderersEvent.RegisterRenderers.BUS.addListener(ClientSetup::registerRenderers);
 		RegisterColorHandlersEvent.Block.BUS.addListener(ColorHandler::registerBlockColors);
 		ModelEvent.ModifyBakingResult.BUS.addListener(CamoBlockStateModel::onModifyBakingResult);
+		RenderHighlightEvent.Block.BUS.addListener(HighlightHandler::onHighlightBlock);
 	}
 
 	private static void clientSetup(FMLClientSetupEvent event) {

@@ -3,6 +3,8 @@ package com.tomevoll.routerreborn.gui.block.modules;
 import org.jspecify.annotations.Nullable;
 
 import com.tomevoll.routerreborn.ModBlocks;
+import com.tomevoll.routerreborn.gui.block.modules.client.ChestSideView;
+import com.tomevoll.routerreborn.gui.framework.client.ModuleView;
 import com.tomevoll.routerreborn.gui.framework.GuiModule;
 import com.tomevoll.routerreborn.gui.framework.ModuleSetup;
 import com.tomevoll.routerreborn.iface.IChestUpgrade;
@@ -23,5 +25,10 @@ public class ModuleChestSide extends GuiModule {
 		final int index = 27 + 9 * (this.side == null ? 0 : this.side.get3DDataValue());
 		for (int k = 0; k < 9; ++k)
 			s.filteredSlot(c, k + index, 8 + k * 18, 48, stack -> stack.getItem() instanceof IChestUpgrade);
+	}
+
+	@Override
+	public ModuleView createView() {
+		return new ChestSideView(this);
 	}
 }

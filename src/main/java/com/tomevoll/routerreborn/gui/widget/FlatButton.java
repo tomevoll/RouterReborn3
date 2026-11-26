@@ -76,8 +76,13 @@ public class FlatButton extends AbstractButton {
 			g.blit(net.minecraft.client.renderer.RenderPipelines.GUI_TEXTURED, GuiDraw.BUTTONS, x + 1, y + 1, u, v, w - 3, h - 3, cell, cell, 256, 256,
 					this.enabled ? this.iconColor : 0x99666666);
 		} else if (this.yIndex > -1) {
+			// the original drew button labels at half size
 			final var font = Minecraft.getInstance().font;
-			g.centeredText(font, this.getMessage(), x + w / 2, y + (h - 8) / 2, this.enabled ? 0xFFFFFFFF : 0xFFA0A0A0);
+			g.pose().pushMatrix();
+			g.pose().translate(x + w / 2f, y + h / 2f);
+			g.pose().scale(0.5f, 0.5f);
+			g.centeredText(font, this.getMessage(), 0, -4, this.enabled ? 0xFFFFFFFF : 0xFFA0A0A0);
+			g.pose().popMatrix();
 		}
 	}
 
