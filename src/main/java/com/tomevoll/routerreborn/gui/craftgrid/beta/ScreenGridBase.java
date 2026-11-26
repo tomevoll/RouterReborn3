@@ -39,7 +39,10 @@ public class ScreenGridBase extends AbstractRecipeBookScreen<ContainerGridBase> 
 	/** Row-count cycle of the size button; 0 = auto. */
 	private static final int[]					ROW_MODES		= { 0, 3, 4, 6, 8 };
 	/** Panel height without any storage rows (search box, crafting grid, inventory). */
-	private static final int					BASE_HEIGHT		= YSIZE + (YSIZE / 3) * 2 - 4 * 18;
+	/** Height of the flip tabs (search box, row button) sticking up above the panel. */
+	private static final int					TAB_H			= 14;
+	/** Panel + tabs height without any storage rows. */
+	private static final int					BASE_HEIGHT		= 181 + 31 + TAB_H - 4 * 18;
 
 	/** Storage rows shown, and how far (px) the panel grows upwards compared to the original 4 rows. */
 	private int									rows			= 4;
@@ -62,12 +65,14 @@ public class ScreenGridBase extends AbstractRecipeBookScreen<ContainerGridBase> 
 		menu.scrollTo(0);
 	}
 
+	/** Panel top: 4px above the storage grid (the search box lives in a tab above it). */
 	private int panelTop() {
-		return -YSIZE / 3 - this.extra;
+		return -31 - this.extra;
 	}
 
+	/** Panel bottom stays at y = 181 (below the hotbar). */
 	private int panelHeight() {
-		return YSIZE + (YSIZE / 3) * 2 + this.extra;
+		return 181 - panelTop();
 	}
 
 	private int scrollY() {
@@ -110,9 +115,9 @@ public class ScreenGridBase extends AbstractRecipeBookScreen<ContainerGridBase> 
 			this.menu.gridRows = this.rows;
 			this.menu.addGridSlots();
 		}
-		this.topPos = (this.height - panelHeight()) / 2 - panelTop();
+		this.topPos = (this.height - (panelHeight() + TAB_H)) / 2 - (panelTop() - TAB_H);
 		final String oldSearch = this.searchField != null ? this.searchField.getValue() : "";
-		this.searchField = new EditBox(this.font, this.leftPos + 81, this.topPos - 40 - this.extra, 88, 9, Component.translatable("itemGroup.search"));
+		this.searchField = new EditBox(this.font, this.leftPos + 81, this.topPos + panelTop() - 10, 88, 9, Component.translatable("itemGroup.search"));
 		this.searchField.setMaxLength(50);
 		this.searchField.setBordered(false);
 		this.searchField.setTextColor(0xFFFFFFFF);
@@ -126,7 +131,7 @@ public class ScreenGridBase extends AbstractRecipeBookScreen<ContainerGridBase> 
 		this.btnClear.allowTooltip(false);
 		this.addRenderableWidget(this.btnClear);
 
-		this.btnRows = new FlatButton(this.leftPos + 9, this.topPos - 41 - this.extra, 30, 10, -1, 0, mode > 0 ? mode + " rows" : "Auto (" + this.rows + ")",
+		this.btnRows = new FlatButton(this.leftPos + 10, this.topPos + panelTop() - 11, 30, 10, -1, 0, mode > 0 ? mode + " rows" : "Auto (" + this.rows + ")",
 				b -> this.cycleRows());
 		this.btnRows.allowTooltip(false);
 		this.addRenderableWidget(this.btnRows);
@@ -154,9 +159,16 @@ public class ScreenGridBase extends AbstractRecipeBookScreen<ContainerGridBase> 
 		super.extractBackground(g, mouseX, mouseY, partialTick);
 		final int l = this.leftPos, t = this.topPos;
 
+		// flip tabs on top of the panel: row-size button (left) and search box (right); drawn first so the panel
+		// covers their bottom edge and they look attached
+		final int tabTop = t + panelTop() - TAB_H;
+		raised(g, this.btnRows.getX() - 3, tabTop, this.btnRows.getWidth() + 6, TAB_H + 2);
+		raised(g, this.searchField.getX() - 4, tabTop, this.searchField.getWidth() + 8, TAB_H + 2);
 		raised(g, l + 4, t + panelTop(), XSIZE - 8, panelHeight());
+		g.fill(this.btnRows.getX() - 3, t + panelTop() - 1, this.btnRows.getX() + this.btnRows.getWidth() + 3, t + panelTop() + 1, RAISED_FILL);
+		g.fill(this.searchField.getX() - 4, t + panelTop() - 1, this.searchField.getX() + this.searchField.getWidth() + 4, t + panelTop() + 1, RAISED_FILL);
 		// scrollbar strip on the right, merged with the main panel (no seam line between them)
-		final int stripH = 92 + this.extra;
+		final int stripH = 78 + this.extra;
 		raised(g, l + XSIZE - 4, t + panelTop(), STRIP_W, stripH);
 		g.fill(l + XSIZE - 5, t + panelTop(), l + XSIZE - 3, t + panelTop() + stripH, RAISED_FILL);
 
@@ -402,9 +414,9 @@ public class ScreenGridBase extends AbstractRecipeBookScreen<ContainerGridBase> 
 	@Override
 	protected boolean hasClickedOutside(double mouseX, double mouseY, int guiLeftIn, int guiTopIn) {
 		final double left = 4;
-		final double top = panelTop();
+		final double top = panelTop() - TAB_H;
 		final double right = left + XSIZE - 8 + STRIP_W;
-		final double bottom = top + panelHeight();
+		final double bottom = panelTop() + panelHeight();
 		final double rx = mouseX - guiLeftIn, ry = mouseY - guiTopIn;
 		final boolean outside = rx < left || ry < top || rx >= right || ry >= bottom;
 		return outside && this.recipeBook.hasClickedOutside(mouseX, mouseY, this.leftPos, this.topPos + panelTop(), XSIZE, panelHeight());
