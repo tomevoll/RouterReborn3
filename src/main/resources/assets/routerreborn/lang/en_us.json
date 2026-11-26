@@ -89,7 +89,7 @@
   "item.routerreborn.iron_dust": "Iron Dust",
   "item.routerreborn.gold_dust": "Gold Dust",
   "item.routerreborn.copper_dust": "Copper Dust",
-  "gui.routerreborn.sideconfig.auto_pull": "Auto pull",
-  "gui.routerreborn.sideconfig.auto_push": "Auto push",
-  "gui.routerreborn.sideconfig.auto_both": "Auto pull & push"
+  "gui.routerreborn.sideconfig.auto_pull": "Pull",
+  "gui.routerreborn.sideconfig.auto_push": "Push",
+  "gui.routerreborn.sideconfig.auto_both": "Pull+push"
 }
