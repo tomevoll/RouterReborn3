@@ -46,8 +46,13 @@ public class BarrelBlockItem extends BlockItem {
 			return super.onItemUseFirst(stack, context);
 
 		if (!level.isClientSide()) {
+			final ItemStack oldBarrel = new ItemStack(oldTier == 1 ? ModBlocks.BLOCK_BARREL_T1.get() : ModBlocks.BLOCK_BARREL_T2.get());
 			stack.shrink(1);
-			ItemHandlerHelper.giveItemToPlayer(player, new ItemStack(oldTier == 1 ? ModBlocks.BLOCK_BARREL_T1.get() : ModBlocks.BLOCK_BARREL_T2.get()));
+			// the old barrel goes back into the hand slot the upgrade came from
+			if (player.getItemInHand(context.getHand()).isEmpty())
+				player.setItemInHand(context.getHand(), oldBarrel);
+			else
+				ItemHandlerHelper.giveItemToPlayer(player, oldBarrel);
 		}
 		return res;
 	}
