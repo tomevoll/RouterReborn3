@@ -262,7 +262,8 @@ public class ScreenGridBase extends AbstractRecipeBookScreen<ContainerGridBase> 
 	@Override
 	public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
 		final double mouseX = event.x(), mouseY = event.y();
-		final int button = event.button();
+		// 26.x numbers mouse buttons 1=left, 3=right; the grid logic uses the old 0=left, 1=right
+		final int button = event.button() == InputConstants.MOUSE_BUTTON_LEFT ? 0 : event.button() == InputConstants.MOUSE_BUTTON_RIGHT ? 1 : -1;
 		if (!(this.recipeBook.isVisible() && this.width < 379)) {
 			if (button == 0 && this.isScrollBarHit(mouseX, mouseY)) {
 				this.isScrolling = this.needsScrollBars();
@@ -282,7 +283,7 @@ public class ScreenGridBase extends AbstractRecipeBookScreen<ContainerGridBase> 
 
 	@Override
 	public boolean mouseReleased(MouseButtonEvent event) {
-		if (event.button() == 0)
+		if (event.button() == InputConstants.MOUSE_BUTTON_LEFT)
 			this.isScrolling = false;
 
 		if (this.ignoreMouseUp) {
