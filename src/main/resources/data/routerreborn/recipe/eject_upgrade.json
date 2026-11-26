@@ -7,7 +7,7 @@
     "xyx"
   ],
   "key": {
-    "x": "minecraft:iron_ingot",
+    "x": "#c:ingots/iron",
     "y": "minecraft:piston",
     "w": "#minecraft:planks",
     "p": "minecraft:oak_pressure_plate",

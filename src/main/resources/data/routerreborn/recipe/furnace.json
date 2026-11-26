@@ -7,7 +7,7 @@
     "ici"
   ],
   "key": {
-    "i": "minecraft:iron_ingot",
+    "i": "#c:ingots/iron",
     "f": "minecraft:furnace",
     "c": "routerreborn:coppercoil"
   },

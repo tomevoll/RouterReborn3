@@ -7,9 +7,9 @@
     "ibi"
   ],
   "key": {
-    "i": "minecraft:iron_ingot",
+    "i": "#c:ingots/iron",
     "r": "minecraft:redstone_torch",
-    "g": "minecraft:gold_ingot",
+    "g": "#c:ingots/gold",
     "d": "minecraft:diamond",
     "b": "minecraft:book"
   },

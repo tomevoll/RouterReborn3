@@ -7,7 +7,7 @@
     "scs"
   ],
   "key": {
-    "i": "minecraft:iron_ingot",
+    "i": "#c:ingots/iron",
     "b": "routerreborn:battery",
     "s": "minecraft:stone",
     "c": "routerreborn:coppercoil"

@@ -7,9 +7,9 @@
     "iii"
   ],
   "key": {
-    "i": "minecraft:iron_ingot",
+    "i": "#c:ingots/iron",
     "R": "minecraft:redstone",
-    "c": "minecraft:copper_ingot"
+    "c": "#c:ingots/copper"
   },
   "result": {
     "id": "routerreborn:energyconduit",

@@ -7,7 +7,7 @@
     "iii"
   ],
   "key": {
-    "i": "minecraft:iron_ingot",
+    "i": "#c:ingots/iron",
     "E": "minecraft:ender_pearl",
     "D": "minecraft:diamond",
     "Z": "minecraft:ender_eye"

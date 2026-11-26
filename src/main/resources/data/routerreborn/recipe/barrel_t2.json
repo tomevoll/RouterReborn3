@@ -7,7 +7,7 @@
     "lll"
   ],
   "key": {
-    "i": "minecraft:gold_ingot",
+    "i": "#c:ingots/gold",
     "l": "#minecraft:logs",
     "w": "#minecraft:planks"
   },

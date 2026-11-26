@@ -7,7 +7,7 @@
     "lll"
   ],
   "key": {
-    "i": "minecraft:iron_ingot",
+    "i": "#c:ingots/iron",
     "l": "#minecraft:logs",
     "w": "#minecraft:planks"
   },

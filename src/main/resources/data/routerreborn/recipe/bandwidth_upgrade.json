@@ -7,7 +7,7 @@
     "iBi"
   ],
   "key": {
-    "i": "minecraft:iron_ingot",
+    "i": "#c:ingots/iron",
     "B": "minecraft:blaze_powder",
     "D": "minecraft:diamond"
   },

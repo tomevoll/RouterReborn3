@@ -7,7 +7,7 @@
     "iii"
   ],
   "key": {
-    "i": "minecraft:iron_ingot",
+    "i": "#c:ingots/iron",
     "b": "minecraft:diamond_axe",
     "c": "routerreborn:coppercoil"
   },

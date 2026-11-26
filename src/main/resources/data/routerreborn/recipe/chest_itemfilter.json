@@ -7,7 +7,7 @@
     "ipi"
   ],
   "key": {
-    "i": "minecraft:iron_ingot",
+    "i": "#c:ingots/iron",
     "l": "minecraft:lapis_lazuli",
     "p": "minecraft:paper"
   },

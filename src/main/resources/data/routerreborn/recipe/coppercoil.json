@@ -7,7 +7,7 @@
     "ccc"
   ],
   "key": {
-    "c": "minecraft:copper_ingot"
+    "c": "#c:ingots/copper"
   },
   "result": {
     "id": "routerreborn:coppercoil"

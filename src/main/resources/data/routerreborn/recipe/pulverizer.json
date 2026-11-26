@@ -7,7 +7,7 @@
     "scs"
   ],
   "key": {
-    "i": "minecraft:iron_ingot",
+    "i": "#c:ingots/iron",
     "f": "minecraft:flint",
     "F": "minecraft:furnace",
     "s": "minecraft:stone",

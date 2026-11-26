@@ -7,7 +7,7 @@
     "iSi"
   ],
   "key": {
-    "i": "minecraft:iron_ingot",
+    "i": "#c:ingots/iron",
     "S": "minecraft:soul_sand"
   },
   "result": {

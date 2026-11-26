@@ -7,7 +7,7 @@
     "x x"
   ],
   "key": {
-    "x": "minecraft:iron_ingot"
+    "x": "#c:ingots/iron"
   },
   "result": {
     "id": "routerreborn:itemwrench"
