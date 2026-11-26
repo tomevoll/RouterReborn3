@@ -8,15 +8,16 @@ import org.jspecify.annotations.Nullable;
 
 import com.tomevoll.routerreborn.ModBlocks;
 import com.tomevoll.routerreborn.cablenetwork.WorldGridHandler;
-import com.tomevoll.routerreborn.gui.block.modules.IEjectTile;
 import com.tomevoll.routerreborn.gui.block.modules.IGuiRedstoneTile;
 import com.tomevoll.routerreborn.gui.block.modules.IInOutSideTile;
+import com.tomevoll.routerreborn.gui.block.modules.ISideConfigTile;
+import com.tomevoll.routerreborn.gui.block.modules.ISideFilterTile;
 import com.tomevoll.routerreborn.gui.block.modules.ITileFilterTile;
-import com.tomevoll.routerreborn.gui.block.modules.ModuleEject;
 import com.tomevoll.routerreborn.gui.block.modules.ModuleInOutSide;
 import com.tomevoll.routerreborn.gui.block.modules.ModuleItemFilter;
 import com.tomevoll.routerreborn.gui.block.modules.ModuleMachineFilter;
 import com.tomevoll.routerreborn.gui.block.modules.ModuleRedstone;
+import com.tomevoll.routerreborn.gui.block.modules.ModuleSideConfig;
 import com.tomevoll.routerreborn.gui.block.modules.ModuleText;
 import com.tomevoll.routerreborn.gui.framework.GuiModule;
 import com.tomevoll.routerreborn.items.IUpgradable;
@@ -47,10 +48,14 @@ import net.minecraftforge.items.ItemHandlerHelper;
  * Router: moves items one by one between its single buffer slot and every inventory reachable through router
  * conduits (insert or extract mode), with optional upgrades.
  */
-public class TileEntityRouter extends AbstractGuiTile implements TickableTile, IGuiRedstoneTile, ITileFilterTile, IEjectTile, IInOutSideTile, IUpgradable, IItemHandler {
+public class TileEntityRouter extends AbstractGuiTile implements TickableTile, IGuiRedstoneTile, ITileFilterTile, ISideConfigTile, ISideFilterTile, IInOutSideTile,
+		IUpgradable, IItemHandler {
 
 	int											CURRENT					= 0;
-	int											EJECT_SIDE				= -1;
+	/** Eject upgrade: per face {@link ISideConfigTile#NONE} or {@link ISideConfigTile#OUTPUT} (= eject there). */
+	final int[]									EJECT_MODES				= new int[6];
+	/** Eject upgrade: one filter per face; empty = eject everything. */
+	final ItemFilter[]							EJECT_FILTERS			= new ItemFilter[6];
 	boolean										EXTRACT					= false;
 	private final LazyOptional<IItemHandler>	handler					= LazyOptional.of(() -> this);
 	boolean										hasScanned				= false;
@@ -81,6 +86,8 @@ public class TileEntityRouter extends AbstractGuiTile implements TickableTile, I
 
 	public TileEntityRouter(BlockPos pos, BlockState state) {
 		super(ModBlocks.TILE_ROUTER.get(), pos, state);
+		for (int i = 0; i < 6; i++)
+			this.EJECT_FILTERS[i] = new ItemFilter(false, false, true);
 	}
 
 	private boolean checkRedstone() {
@@ -123,9 +130,13 @@ public class TileEntityRouter extends AbstractGuiTile implements TickableTile, I
 			Containers.dropItemStack(this.level, this.worldPosition.getX(), this.worldPosition.getY(), this.worldPosition.getZ(), stack);
 	}
 
+	/** Eject the buffer through every Output face whose filter accepts it (empty filter = everything). */
 	private void doEject() {
-		if (this.EJECT_SIDE > -1) {
-			final Direction d = Direction.values()[this.EJECT_SIDE];
+		for (final Direction d : Direction.values()) {
+			if (this.SLOT.isEmpty())
+				return;
+			if (this.EJECT_MODES[d.get3DDataValue()] != OUTPUT || !ISideFilterTile.accepts(this.EJECT_FILTERS[d.get3DDataValue()], this.SLOT))
+				continue;
 			final BlockEntity tile = this.level.getBlockEntity(this.worldPosition.relative(d));
 			if (tile != null) {
 				final IItemHandler hand = tile.getCapability(ForgeCapabilities.ITEM_HANDLER, d.getOpposite()).orElse(null);
@@ -319,16 +330,41 @@ public class TileEntityRouter extends AbstractGuiTile implements TickableTile, I
 		this.setChanged();
 	}
 
-	// ---- IEjectTile / IInOutSideTile / IGuiRedstoneTile -------------------------------------------------------
+	// ---- eject tab (ISideConfigTile None/Output + ISideFilterTile) / IInOutSideTile / IGuiRedstoneTile --------
 
 	@Override
-	public @Nullable Direction getEjectVal() {
-		return this.EJECT_SIDE == -1 ? null : Direction.values()[this.EJECT_SIDE];
+	public int getSideMode(Direction side) {
+		return this.EJECT_MODES[side.get3DDataValue()];
 	}
 
 	@Override
-	public void setEjectValue(@Nullable Direction val) {
-		this.EJECT_SIDE = val == null ? -1 : val.ordinal();
+	public void setSideMode(Direction side, int mode) {
+		this.EJECT_MODES[side.get3DDataValue()] = mode == OUTPUT ? OUTPUT : NONE;
+		this.setChanged();
+	}
+
+	/** Ejecting is always automatic (the tab hides the toggle). */
+	@Override
+	public boolean getSideAuto(Direction side) {
+		return true;
+	}
+
+	@Override
+	public void setSideAuto(Direction side, boolean value) {
+	}
+
+	@Override
+	public BlockState getConfigBlockState() {
+		return this.getBlockState();
+	}
+
+	@Override
+	public ItemFilter getSideFilter(Direction face) {
+		return this.EJECT_FILTERS[face.get3DDataValue()];
+	}
+
+	@Override
+	public void onSideFilterChanged(Direction face) {
 		this.setChanged();
 	}
 
@@ -443,7 +479,7 @@ public class TileEntityRouter extends AbstractGuiTile implements TickableTile, I
 					.setRemovable(true));
 
 		if (this.UPGRADE_EJECT)
-			modules.add(new ModuleEject(new ItemStack(ModBlocks.ITEM_EJECT.get()), this, null).setRemovable(true));
+			modules.add(new ModuleSideConfig("eject", new ItemStack(ModBlocks.ITEM_EJECT.get()), this, null, ModuleSideConfig.NONE_OR_OUTPUT, false).setRemovable(true));
 
 		if (this.UPGRADE_REDSTONE)
 			modules.add(new ModuleRedstone(this, null));
@@ -813,7 +849,14 @@ public class TileEntityRouter extends AbstractGuiTile implements TickableTile, I
 		super.loadAdditional(in);
 		this.MACHINE_FILTER.load(in);
 		this.ITEM_FILTER.load(in);
-		this.EJECT_SIDE = in.getIntOr("ejectside", -1);
+		final int[] ejectModes = in.getIntArray("ejectModes").orElse(null);
+		final int oldEjectSide = in.getIntOr("ejectside", -1); // saves from before multiple eject sides
+		for (int i = 0; i < 6; i++) {
+			this.EJECT_MODES[i] = ejectModes != null && ejectModes.length == 6 ? ejectModes[i] == OUTPUT ? OUTPUT : NONE : i == oldEjectSide ? OUTPUT : NONE;
+			this.EJECT_FILTERS[i] = new ItemFilter(false, false, true);
+			final ItemFilter f = this.EJECT_FILTERS[i];
+			in.child("ejectFilter" + i).ifPresent(f::load);
+		}
 		this.REDSTONE_MODE = in.getIntOr("redstonemode", 0);
 		this.EXTRACT = in.getBooleanOr("extract", false);
 		this.SLOTMODE = in.getBooleanOr("slotmode", false);
@@ -835,7 +878,9 @@ public class TileEntityRouter extends AbstractGuiTile implements TickableTile, I
 		super.saveAdditional(out);
 		this.MACHINE_FILTER.save(out);
 		this.ITEM_FILTER.save(out);
-		out.putInt("ejectside", this.EJECT_SIDE);
+		out.putIntArray("ejectModes", this.EJECT_MODES.clone());
+		for (int i = 0; i < 6; i++)
+			this.EJECT_FILTERS[i].save(out.child("ejectFilter" + i));
 		out.putInt("redstonemode", this.REDSTONE_MODE);
 		out.putBoolean("extract", this.EXTRACT);
 		out.putBoolean("slotmode", this.SLOTMODE);

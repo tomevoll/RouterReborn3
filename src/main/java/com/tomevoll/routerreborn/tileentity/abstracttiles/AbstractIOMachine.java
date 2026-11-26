@@ -5,6 +5,7 @@ import java.util.List;
 import org.jspecify.annotations.Nullable;
 
 import com.tomevoll.routerreborn.gui.block.modules.ISideConfigTile;
+import com.tomevoll.routerreborn.gui.block.modules.ISideFilterTile;
 import com.tomevoll.routerreborn.gui.block.modules.ModuleSideConfig;
 import com.tomevoll.routerreborn.gui.framework.GuiModule;
 import com.tomevoll.routerreborn.util.ItemFilter;
@@ -33,7 +34,7 @@ import net.minecraftforge.items.ItemHandlerHelper;
  * </ul>
  * Subclasses add their GUI tabs and then {@link #addIOModules(List)}.
  */
-public abstract class AbstractIOMachine extends AbstractTileMachine implements ISideConfigTile {
+public abstract class AbstractIOMachine extends AbstractTileMachine implements ISideConfigTile, ISideFilterTile {
 	private static final int[]	NO_SLOTS	= new int[0];
 	private static final int	IO_INTERVAL	= 8;
 
@@ -191,87 +192,19 @@ public abstract class AbstractIOMachine extends AbstractTileMachine implements I
 	}
 
 	private boolean filterAccepts(Direction face, ItemStack stack) {
-		final ItemFilter filter = this.filters[face.get3DDataValue()];
-		for (int i = 0; i < filter.getSlotCount(); i++)
-			if (!filter.getSlot(i).isEmpty())
-				return filter.checkFilter(stack);
-		return true; // empty filter: accept everything the machine can process
+		// empty filter: accept everything the machine can process
+		return ISideFilterTile.accepts(this.filters[face.get3DDataValue()], stack);
 	}
 
-	public ItemFilter getFilter(Direction face) {
+	// ---- per-face filters for the side config tab (ISideFilterTile) -------------------------------------------
+
+	@Override
+	public ItemFilter getSideFilter(Direction face) {
 		return this.filters[face.get3DDataValue()];
 	}
 
-	// ---- per-face filters for the side config tab -------------------------------------------------------------
-	// IFakeInventory with side = face index (Direction#get3DDataValue): index 1..9 = filter slots,
-	// values 2/3/4 = match components ("meta") / tags / whitelist
-
-	private @Nullable ItemFilter filterOf(int side) {
-		return side >= 0 && side < 6 ? this.filters[side] : null;
-	}
-
 	@Override
-	public int getContainerSize(int side) {
-		return this.filters[0].getSlotCount() + 1;
-	}
-
-	@Override
-	public ItemStack getItem(int index, int side) {
-		final ItemFilter f = this.filterOf(side);
-		return f != null && index > 0 && index <= f.getSlotCount() ? f.getSlot(index - 1) : ItemStack.EMPTY;
-	}
-
-	@Override
-	public void setItem(int index, ItemStack stack, int side) {
-		final ItemFilter f = this.filterOf(side);
-		if (f != null && index > 0 && index <= f.getSlotCount()) {
-			f.setSlot(index - 1, stack.copy());
-			this.setChanged();
-		}
-	}
-
-	@Override
-	public ItemStack removeItemNoUpdate(int index, int side) {
-		final ItemFilter f = this.filterOf(side);
-		if (f != null && index > 0 && index <= f.getSlotCount()) {
-			final ItemStack ret = f.getSlot(index - 1).copy();
-			f.setSlot(index - 1, ItemStack.EMPTY);
-			this.setChanged();
-			return ret;
-		}
-		return ItemStack.EMPTY;
-	}
-
-	@Override
-	public int getGuiValueOf(int par, int side) {
-		final ItemFilter f = this.filterOf(side);
-		if (f == null)
-			return 0;
-		return switch (par) {
-		case 2 -> f.getUseMeta() ? 1 : 0;
-		case 3 -> f.getUseOreDict() ? 1 : 0;
-		case 4 -> f.getWhiteList() ? 1 : 0;
-		default -> 0;
-		};
-	}
-
-	@Override
-	public void setValue(int id, int value, int side) {
-		final ItemFilter f = this.filterOf(side);
-		if (f == null)
-			return;
-		switch (id) {
-		case 2 -> f.setUseMeta(value == 1);
-		case 3 -> f.setUseOreDict(value == 1);
-		case 4 -> f.setWhiteList(value == 1);
-		default -> {
-		}
-		}
-		this.setChanged();
-	}
-
-	@Override
-	public void setChanged(int side) {
+	public void onSideFilterChanged(Direction face) {
 		this.setChanged();
 	}
 

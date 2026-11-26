@@ -71,6 +71,7 @@
   "gui.routerreborn.sideconfig.front": "%s (Front)",
   "gui.routerreborn.sideconfig.no_face": "Click a face",
   "gui.routerreborn.sideconfig.no_filter": "Set this side to Input, Output or Both to give it a filter.",
+  "gui.routerreborn.sideconfig.no_filter_output": "Set this side to Output to eject items there, with a filter.",
   "gui.routerreborn.sideconfig.whitelist": "Whitelist",
   "gui.routerreborn.sideconfig.match_components": "Match data",
   "gui.routerreborn.chestside.title": "%s side upgrades",
