@@ -41,6 +41,10 @@ public class ScreenGridBase extends AbstractRecipeBookScreen<ContainerGridBase> 
 	/** Panel height without any storage rows (search box, crafting grid, inventory). */
 	/** Height of the flip tabs (search box, row button) sticking up above the panel. */
 	private static final int					TAB_H			= 14;
+	/** Search tab spans the panel top: label at SEARCH_TAB_X + 4, input field from SEARCH_FIELD_X to the scrollbar. */
+	private static final int					SEARCH_TAB_X	= 8;
+	private static final int					SEARCH_FIELD_X	= 44;
+	private static final int					SEARCH_FIELD_W	= 125;
 	/** Panel + tabs height without any storage rows. */
 	private static final int					PANEL_BOTTOM	= 187;
 	private static final int					BASE_HEIGHT		= PANEL_BOTTOM + 31 + TAB_H - 4 * 18;
@@ -124,7 +128,7 @@ public class ScreenGridBase extends AbstractRecipeBookScreen<ContainerGridBase> 
 		super.init();
 		this.topPos = computeTop();
 		final String oldSearch = this.searchField != null ? this.searchField.getValue() : "";
-		this.searchField = new EditBox(this.font, this.leftPos + 81, this.topPos + panelTop() - 10, 88, 9, Component.translatable("itemGroup.search"));
+		this.searchField = new EditBox(this.font, this.leftPos + SEARCH_FIELD_X, this.topPos + panelTop() - 10, SEARCH_FIELD_W, 9, Component.translatable("itemGroup.search"));
 		this.searchField.setMaxLength(50);
 		this.searchField.setBordered(false);
 		this.searchField.setTextColor(0xFFFFFFFF);
@@ -154,7 +158,7 @@ public class ScreenGridBase extends AbstractRecipeBookScreen<ContainerGridBase> 
 
 	@Override
 	protected void onRecipeBookButtonClick() {
-		this.searchField.setX(this.leftPos + 81);
+		this.searchField.setX(this.leftPos + SEARCH_FIELD_X);
 		this.btnClear.setX(this.leftPos + 85);
 		if (this.btnRows != null) {
 			this.btnRows.setX(this.leftPos - 15);
@@ -172,7 +176,8 @@ public class ScreenGridBase extends AbstractRecipeBookScreen<ContainerGridBase> 
 		// search box flip tab on top of the panel; drawn first so the panel
 		// covers their bottom edge and they look attached
 		final int tabTop = t + panelTop() - TAB_H;
-		raised(g, this.searchField.getX() - 4, tabTop, this.searchField.getWidth() + 8, TAB_H + 2);
+		final int tabRight = SEARCH_FIELD_X + SEARCH_FIELD_W + 4;
+		raised(g, l + SEARCH_TAB_X, tabTop, tabRight - SEARCH_TAB_X, TAB_H + 2);
 		// settings tab on the left edge holding the size button (drawn before the panel so they merge)
 		final boolean leftTab = this.btnRows != null && this.btnRows.visible;
 		if (leftTab)
@@ -180,7 +185,7 @@ public class ScreenGridBase extends AbstractRecipeBookScreen<ContainerGridBase> 
 		raised(g, l + 4, t + panelTop(), XSIZE - 8, panelHeight());
 		if (leftTab)
 			g.fill(l + 3, t + panelTop() + 4, l + 5, t + panelTop() + 26, RAISED_FILL);
-		g.fill(this.searchField.getX() - 4, t + panelTop() - 1, this.searchField.getX() + this.searchField.getWidth() + 4, t + panelTop() + 1, RAISED_FILL);
+		g.fill(l + SEARCH_TAB_X, t + panelTop() - 1, l + tabRight, t + panelTop() + 1, RAISED_FILL);
 		// scrollbar strip on the right, merged with the main panel (no seam line between them)
 		final int stripH = 78 + this.extra;
 		raised(g, l + XSIZE - 4, t + panelTop(), STRIP_W, stripH);
@@ -213,6 +218,7 @@ public class ScreenGridBase extends AbstractRecipeBookScreen<ContainerGridBase> 
 		// GUI-relative (pose translated to leftPos/topPos)
 		g.text(this.font, Component.translatable("container.crafting"), 120, 50, GuiDraw.TEXT, false);
 		g.text(this.font, Component.translatable("container.inventory"), 9, 103, GuiDraw.TEXT, false);
+		g.text(this.font, Component.translatable("gui.routerreborn.terminal.search"), SEARCH_TAB_X + 4, panelTop() - 10, GuiDraw.TEXT, false);
 	}
 
 	/** GUI-relative (the pose is translated to leftPos/topPos here): draws the storage cells after the real slots. */
