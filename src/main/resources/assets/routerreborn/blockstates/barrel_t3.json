@@ -1,0 +1,49 @@
+{
+  "variants": {
+    "facing=north,tier=1": {
+      "model": "routerreborn:block/barrel_t1"
+    },
+    "facing=south,tier=1": {
+      "model": "routerreborn:block/barrel_t1",
+      "y": 180
+    },
+    "facing=west,tier=1": {
+      "model": "routerreborn:block/barrel_t1",
+      "y": 270
+    },
+    "facing=east,tier=1": {
+      "model": "routerreborn:block/barrel_t1",
+      "y": 90
+    },
+    "facing=north,tier=2": {
+      "model": "routerreborn:block/barrel_t2"
+    },
+    "facing=south,tier=2": {
+      "model": "routerreborn:block/barrel_t2",
+      "y": 180
+    },
+    "facing=west,tier=2": {
+      "model": "routerreborn:block/barrel_t2",
+      "y": 270
+    },
+    "facing=east,tier=2": {
+      "model": "routerreborn:block/barrel_t2",
+      "y": 90
+    },
+    "facing=north,tier=3": {
+      "model": "routerreborn:block/barrel_t3"
+    },
+    "facing=south,tier=3": {
+      "model": "routerreborn:block/barrel_t3",
+      "y": 180
+    },
+    "facing=west,tier=3": {
+      "model": "routerreborn:block/barrel_t3",
+      "y": 270
+    },
+    "facing=east,tier=3": {
+      "model": "routerreborn:block/barrel_t3",
+      "y": 90
+    }
+  }
+}

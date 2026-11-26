@@ -1,0 +1,9 @@
+{
+  "__createdwith": "opl's Model Creator",
+  "parent": "routerreborn:block/generator",
+  "ambientocclusion": true,
+  "textures": {
+      "lamp": "routerreborn:blocks/furnace/lampon",
+    "fireplace": "routerreborn:blocks/furnace/fireplace2"
+   }
+}

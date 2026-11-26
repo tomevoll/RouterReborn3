@@ -1,0 +1,11 @@
+{
+  "credit": "Made with Blockbench",
+  "parent": "routerreborn:block/conduit/connectorin",
+  "texture_size": [
+    32,
+    32
+  ],
+  "textures": {
+    "4": "routerreborn:blocks/conduit/connectoro"
+  }
+}

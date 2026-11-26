@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north,lit=false": {
+      "model": "routerreborn:block/wall_lamp"
+    },
+    "facing=south,lit=false": {
+      "model": "routerreborn:block/wall_lamp",
+      "y": 180
+    },
+    "facing=west,lit=false": {
+      "model": "routerreborn:block/wall_lamp",
+      "y": 270
+    },
+    "facing=east,lit=false": {
+      "model": "routerreborn:block/wall_lamp",
+      "y": 90
+    }
+  }
+}

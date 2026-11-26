@@ -1,0 +1,24 @@
+modLoader="javafml"
+loaderVersion="[66,)"
+license="All Rights Reserved"
+
+[[mods]]
+modId="routerreborn"
+version="${file.jarVersion}"
+displayName="Router Reborn"
+authors="Tom E. Voll"
+description='''Routers, conduits, storage, machines and farms.'''
+
+[[dependencies.routerreborn]]
+    modId="forge"
+    mandatory=true
+    versionRange="[66,)"
+    ordering="NONE"
+    side="BOTH"
+
+[[dependencies.routerreborn]]
+    modId="minecraft"
+    mandatory=true
+    versionRange="[26.3,26.4)"
+    ordering="NONE"
+    side="BOTH"

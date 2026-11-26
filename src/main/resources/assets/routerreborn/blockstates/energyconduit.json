@@ -1,0 +1,304 @@
+{
+  "multipart": [
+    {
+      "apply": {
+        "model": "routerreborn:block/conduit/energy/core"
+      }
+    },
+    {
+      "when": {
+        "down": "1"
+      },
+      "apply": {
+        "model": "routerreborn:block/conduit/energy/conduit",
+        "x": 90,
+        "uvlock": false
+      }
+    },
+    {
+      "when": {
+        "down": "2"
+      },
+      "apply": {
+        "model": "routerreborn:block/conduit/energy/conduit",
+        "x": 90,
+        "uvlock": false
+      }
+    },
+    {
+      "when": {
+        "down": "3"
+      },
+      "apply": {
+        "model": "routerreborn:block/conduit/energy/conduit",
+        "x": 90,
+        "uvlock": false
+      }
+    },
+    {
+      "when": {
+        "up": "1"
+      },
+      "apply": {
+        "model": "routerreborn:block/conduit/energy/conduit",
+        "x": -90,
+        "uvlock": false
+      }
+    },
+    {
+      "when": {
+        "up": "2"
+      },
+      "apply": {
+        "model": "routerreborn:block/conduit/energy/conduit",
+        "x": -90,
+        "uvlock": false
+      }
+    },
+    {
+      "when": {
+        "up": "3"
+      },
+      "apply": {
+        "model": "routerreborn:block/conduit/energy/conduit",
+        "x": -90,
+        "uvlock": false
+      }
+    },
+    {
+      "when": {
+        "east": "1"
+      },
+      "apply": {
+        "model": "routerreborn:block/conduit/energy/conduit",
+        "y": 90,
+        "uvlock": false
+      }
+    },
+    {
+      "when": {
+        "east": "2"
+      },
+      "apply": {
+        "model": "routerreborn:block/conduit/energy/conduit",
+        "y": 90,
+        "uvlock": false
+      }
+    },
+    {
+      "when": {
+        "east": "3"
+      },
+      "apply": {
+        "model": "routerreborn:block/conduit/energy/conduit",
+        "y": 90,
+        "uvlock": false
+      }
+    },
+    {
+      "when": {
+        "north": "1"
+      },
+      "apply": {
+        "model": "routerreborn:block/conduit/energy/conduit",
+        "uvlock": false
+      }
+    },
+    {
+      "when": {
+        "north": "2"
+      },
+      "apply": {
+        "model": "routerreborn:block/conduit/energy/conduit",
+        "uvlock": false
+      }
+    },
+    {
+      "when": {
+        "north": "3"
+      },
+      "apply": {
+        "model": "routerreborn:block/conduit/energy/conduit",
+        "uvlock": false
+      }
+    },
+    {
+      "when": {
+        "south": "1"
+      },
+      "apply": {
+        "model": "routerreborn:block/conduit/energy/conduit",
+        "y": 180,
+        "uvlock": false
+      }
+    },
+    {
+      "when": {
+        "south": "2"
+      },
+      "apply": {
+        "model": "routerreborn:block/conduit/energy/conduit",
+        "y": 180,
+        "uvlock": false
+      }
+    },
+    {
+      "when": {
+        "south": "3"
+      },
+      "apply": {
+        "model": "routerreborn:block/conduit/energy/conduit",
+        "y": 180,
+        "uvlock": false
+      }
+    },
+    {
+      "when": {
+        "west": "1"
+      },
+      "apply": {
+        "model": "routerreborn:block/conduit/energy/conduit",
+        "y": -90,
+        "uvlock": false
+      }
+    },
+    {
+      "when": {
+        "west": "2"
+      },
+      "apply": {
+        "model": "routerreborn:block/conduit/energy/conduit",
+        "y": -90,
+        "uvlock": false
+      }
+    },
+    {
+      "when": {
+        "west": "3"
+      },
+      "apply": {
+        "model": "routerreborn:block/conduit/energy/conduit",
+        "y": -90,
+        "uvlock": false
+      }
+    },
+    {
+      "when": {
+        "down": "2"
+      },
+      "apply": {
+        "model": "routerreborn:block/conduit/energy/connectorin",
+        "x": 90,
+        "uvlock": false
+      }
+    },
+    {
+      "when": {
+        "down": "3"
+      },
+      "apply": {
+        "model": "routerreborn:block/conduit/energy/connectorout",
+        "x": 90,
+        "uvlock": false
+      }
+    },
+    {
+      "when": {
+        "up": "2"
+      },
+      "apply": {
+        "model": "routerreborn:block/conduit/energy/connectorin",
+        "x": -90,
+        "uvlock": false
+      }
+    },
+    {
+      "when": {
+        "up": "3"
+      },
+      "apply": {
+        "model": "routerreborn:block/conduit/energy/connectorout",
+        "x": -90,
+        "uvlock": false
+      }
+    },
+    {
+      "when": {
+        "north": "2"
+      },
+      "apply": {
+        "model": "routerreborn:block/conduit/energy/connectorin",
+        "uvlock": false
+      }
+    },
+    {
+      "when": {
+        "north": "3"
+      },
+      "apply": {
+        "model": "routerreborn:block/conduit/energy/connectorout",
+        "uvlock": false
+      }
+    },
+    {
+      "when": {
+        "south": "2"
+      },
+      "apply": {
+        "model": "routerreborn:block/conduit/energy/connectorin",
+        "y": 180,
+        "uvlock": false
+      }
+    },
+    {
+      "when": {
+        "south": "3"
+      },
+      "apply": {
+        "model": "routerreborn:block/conduit/energy/connectorout",
+        "y": 180,
+        "uvlock": false
+      }
+    },
+    {
+      "when": {
+        "west": "2"
+      },
+      "apply": {
+        "model": "routerreborn:block/conduit/energy/connectorin",
+        "y": -90,
+        "uvlock": false
+      }
+    },
+    {
+      "when": {
+        "west": "3"
+      },
+      "apply": {
+        "model": "routerreborn:block/conduit/energy/connectorout",
+        "y": -90,
+        "uvlock": false
+      }
+    },
+    {
+      "when": {
+        "east": "2"
+      },
+      "apply": {
+        "model": "routerreborn:block/conduit/energy/connectorin",
+        "y": 90,
+        "uvlock": false
+      }
+    },
+    {
+      "when": {
+        "east": "3"
+      },
+      "apply": {
+        "model": "routerreborn:block/conduit/energy/connectorout",
+        "y": 90,
+        "uvlock": false
+      }
+    }
+  ]
+}

@@ -1,0 +1,26 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "iii",
+    "cbc",
+    "scs"
+  ],
+  "key": {
+    "i": {
+      "tag": "forge:ingots/iron"
+    },
+    "b": {
+      "item": "minecraft:iron_block"
+    },
+    "s": {
+      "item": "minecraft:stone"
+    },
+    "c": {
+      "item": "routerreborn:coppercoil"
+    }
+  },
+  "result": {
+    "item": "routerreborn:generator",
+    "count": 1
+  }
+}

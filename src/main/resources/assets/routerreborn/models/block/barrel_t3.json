@@ -1,0 +1,12 @@
+{
+  "credit": "Made with Blockbench",
+  "parent": "routerreborn:block/barrel_t1",
+  "texture_size": [
+    64,
+    64
+  ],
+  "textures": {
+     "5": "routerreborn:blocks/barrelcenter3"
+   
+  }
+}

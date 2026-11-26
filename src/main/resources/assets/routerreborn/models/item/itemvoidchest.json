@@ -1,0 +1,6 @@
+{
+  "parent": "routerreborn:item/handhelditem",
+  "textures": {
+    "layer0": "routerreborn:items/chestvoid"
+  }
+}

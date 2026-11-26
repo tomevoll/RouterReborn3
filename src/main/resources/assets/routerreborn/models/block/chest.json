@@ -1,0 +1,14 @@
+{
+  "parent": "block/cube",
+  "textures": {
+    "all": "routerreborn:block/echest",
+    "particle": "routerreborn:blocks/echest",
+    "down": "routerreborn:block/echest",
+    "up": "routerreborn:block/echest",
+    "north": "routerreborn:block/echest",
+    "south": "routerreborn:block/echest",
+    "west": "routerreborn:block/echest",
+    "east": "routerreborn:block/echest"
+  }
+}
+

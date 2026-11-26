@@ -1,0 +1,20 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "routerreborn:block/controller"
+    },
+    "facing=south": {
+      "model": "routerreborn:block/controller",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "routerreborn:block/controller",
+      "y": 270
+    },
+    "facing=east": {
+      "model": "routerreborn:block/controller",
+      "y": 90
+    }
+  }
+}
+

@@ -1,0 +1,16 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "routerreborn:block/chest"
+    },
+    "facing=south": {
+      "model": "routerreborn:block/chest"
+    },
+    "facing=west": {
+      "model": "routerreborn:block/chest"
+    },
+    "facing=east": {
+      "model": "routerreborn:block/chest"
+    }
+  }
+}

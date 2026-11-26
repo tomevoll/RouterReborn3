@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    {
+      "item": "routerreborn:lamp"
+    }
+  ],
+  "result": {
+    "item": "routerreborn:wall_lamp",
+    "count": 1
+  }
+}

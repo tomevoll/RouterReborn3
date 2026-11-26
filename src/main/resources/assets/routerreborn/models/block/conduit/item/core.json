@@ -1,0 +1,12 @@
+{
+  "credit": "Made with Blockbench",
+  "parent": "routerreborn:block/conduit/core",
+  "texture_size": [
+    32,
+    32
+  ],
+  "textures": {
+    "3": "routerreborn:blocks/conduit/itemconduitcore",
+    "particle": "routerreborn:blocks/conduit/itemconduitcore"
+  }
+}

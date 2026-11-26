@@ -1,0 +1,534 @@
+{
+  "credit": "Made with Blockbench",
+  "texture_size": [
+    32,
+    32
+  ],
+  "textures": {
+    "1": "routerreborn:blocks/conduit/ItemConduit",
+    "2": "routerreborn:blocks/conduit/connectori",
+    "3": "routerreborn:blocks/conduit/itemconduitcore",
+    "4": "routerreborn:blocks/conduit/connectoro"
+  },
+  "elements": [
+    {
+      "name": "ConduitN",
+      "from": [
+        7.25,
+        7.25,
+        2
+      ],
+      "to": [
+        8.75,
+        8.75,
+        7
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            9,
+            0,
+            10,
+            1
+          ],
+          "texture": "#missing"
+        },
+        "east": {
+          "uv": [
+            0,
+            0,
+            16,
+            2
+          ],
+          "rotation": 180,
+          "texture": "#1"
+        },
+        "south": {
+          "uv": [
+            9,
+            1,
+            10,
+            2
+          ],
+          "texture": "#missing"
+        },
+        "west": {
+          "uv": [
+            0,
+            0,
+            16,
+            2
+          ],
+          "texture": "#1"
+        },
+        "up": {
+          "uv": [
+            16,
+            2,
+            0,
+            0
+          ],
+          "rotation": 270,
+          "texture": "#1"
+        },
+        "down": {
+          "uv": [
+            16,
+            0,
+            0,
+            2
+          ],
+          "rotation": 90,
+          "texture": "#1"
+        }
+      }
+    },
+    {
+      "name": "Core",
+      "from": [
+        7,
+        7,
+        7
+      ],
+      "to": [
+        9,
+        9,
+        9
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#3"
+        },
+        "east": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#3"
+        },
+        "south": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#3"
+        },
+        "west": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#3"
+        },
+        "up": {
+          "uv": [
+            16,
+            16,
+            0,
+            0
+          ],
+          "texture": "#3"
+        },
+        "down": {
+          "uv": [
+            16,
+            0,
+            0,
+            16
+          ],
+          "texture": "#3"
+        }
+      }
+    },
+    {
+      "name": "ConnectorOut",
+      "from": [
+        6,
+        6,
+        1
+      ],
+      "to": [
+        10,
+        10,
+        2
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            5,
+            5,
+            7,
+            7
+          ],
+          "texture": "#missing"
+        },
+        "east": {
+          "uv": [
+            15.5,
+            2,
+            16,
+            4
+          ],
+          "texture": "#2"
+        },
+        "south": {
+          "uv": [
+            5,
+            0,
+            7,
+            1
+          ],
+          "texture": "#2"
+        },
+        "west": {
+          "uv": [
+            15.5,
+            4.5,
+            16,
+            6.5
+          ],
+          "texture": "#2"
+        },
+        "up": {
+          "uv": [
+            9.5,
+            0.5,
+            7.5,
+            0
+          ],
+          "texture": "#2"
+        },
+        "down": {
+          "uv": [
+            10,
+            0.5,
+            8,
+            1
+          ],
+          "texture": "#2"
+        }
+      }
+    },
+    {
+      "name": "ConnectorOut",
+      "from": [
+        3,
+        3,
+        0
+      ],
+      "to": [
+        13,
+        13,
+        1
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            5.5,
+            5.5,
+            10.5,
+            10.5
+          ],
+          "texture": "#2"
+        },
+        "east": {
+          "uv": [
+            0,
+            5,
+            0.5,
+            10
+          ],
+          "texture": "#2"
+        },
+        "south": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#2"
+        },
+        "west": {
+          "uv": [
+            1,
+            1,
+            1.5,
+            6
+          ],
+          "texture": "#2"
+        },
+        "up": {
+          "uv": [
+            10,
+            0.5,
+            5,
+            0
+          ],
+          "texture": "#2"
+        },
+        "down": {
+          "uv": [
+            10,
+            14.5,
+            5,
+            15
+          ],
+          "texture": "#2"
+        }
+      }
+    },
+    {
+      "name": "ConnectorIn",
+      "from": [
+        6,
+        6,
+        1
+      ],
+      "to": [
+        10,
+        10,
+        2
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            5,
+            5,
+            7,
+            7
+          ],
+          "texture": "#missing"
+        },
+        "east": {
+          "uv": [
+            15.5,
+            2,
+            16,
+            4
+          ],
+          "texture": "#4"
+        },
+        "south": {
+          "uv": [
+            5,
+            0,
+            7,
+            1
+          ],
+          "texture": "#4"
+        },
+        "west": {
+          "uv": [
+            15.5,
+            4.5,
+            16,
+            6.5
+          ],
+          "texture": "#4"
+        },
+        "up": {
+          "uv": [
+            9.5,
+            0.5,
+            7.5,
+            0
+          ],
+          "texture": "#4"
+        },
+        "down": {
+          "uv": [
+            10,
+            0.5,
+            8,
+            1
+          ],
+          "texture": "#4"
+        }
+      }
+    },
+    {
+      "name": "ConnectorIn",
+      "from": [
+        3,
+        3,
+        0
+      ],
+      "to": [
+        13,
+        13,
+        1
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            5.5,
+            5.5,
+            10.5,
+            10.5
+          ],
+          "texture": "#4"
+        },
+        "east": {
+          "uv": [
+            0,
+            5,
+            0.5,
+            10
+          ],
+          "texture": "#4"
+        },
+        "south": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#4"
+        },
+        "west": {
+          "uv": [
+            1,
+            1,
+            1.5,
+            6
+          ],
+          "texture": "#4"
+        },
+        "up": {
+          "uv": [
+            10,
+            0.5,
+            5,
+            0
+          ],
+          "texture": "#4"
+        },
+        "down": {
+          "uv": [
+            10,
+            14.5,
+            5,
+            15
+          ],
+          "texture": "#4"
+        }
+      }
+    }
+  ],
+  "display": {
+    "thirdperson_righthand": {
+      "rotation": [
+        74,
+        0,
+        0
+      ],
+      "scale": [
+        0.45,
+        0.45,
+        0.45
+      ]
+    },
+    "thirdperson_lefthand": {
+      "rotation": [
+        74,
+        0,
+        0
+      ],
+      "scale": [
+        0.45,
+        0.45,
+        0.45
+      ]
+    },
+    "firstperson_righthand": {
+      "rotation": [
+        -1,
+        21,
+        0
+      ],
+      "translation": [
+        0,
+        -1,
+        0
+      ]
+    },
+    "firstperson_lefthand": {
+      "rotation": [
+        0,
+        17,
+        0
+      ],
+      "translation": [
+        0,
+        -0.75,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        0.58
+      ]
+    },
+    "gui": {
+      "rotation": [
+        24,
+        45,
+        1
+      ],
+      "scale": [
+        3.5,
+        3.5,
+        3.5
+      ]
+    },
+    "head": {
+      "translation": [
+        0,
+        10,
+        0
+      ],
+      "scale": [
+        4,
+        4,
+        4
+      ]
+    },
+    "fixed": {
+      "scale": [
+        4,
+        4,
+        1
+      ]
+    }
+  },
+  "groups": [
+    0,
+    1,
+    {
+      "name": "Connector",
+      "origin": [
+        8,
+        8,
+        8
+      ],
+      "children": [
+        2,
+        3
+      ]
+    }
+  ]
+}

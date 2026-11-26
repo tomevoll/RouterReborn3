@@ -1,0 +1,23 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "oco",
+    "crc",
+    "oco"
+  ],
+  "key": {
+    "r": {
+      "item": "routerreborn:router"
+    },
+    "c": {
+      "item": "minecraft:chest"
+    },
+    "o": {
+      "item": "routerreborn:coppercoil"
+    }
+  },
+  "result": {
+    "item": "routerreborn:controller",
+    "count": 1
+  }
+}
