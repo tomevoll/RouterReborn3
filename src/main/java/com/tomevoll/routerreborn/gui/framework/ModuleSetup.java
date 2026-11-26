@@ -33,6 +33,11 @@ public final class ModuleSetup {
 		return this.menu.player();
 	}
 
+	/** The block entity (or {@link ItemModuleHost}) that opened this GUI. */
+	public ModuleHost host() {
+		return this.menu.getHost();
+	}
+
 	public boolean isClientSide() {
 		return this.menu.player().level().isClientSide();
 	}

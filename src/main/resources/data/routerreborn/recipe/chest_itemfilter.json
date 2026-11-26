@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "ipi",
+    "plp",
+    "ipi"
+  ],
+  "key": {
+    "i": "minecraft:iron_ingot",
+    "l": "minecraft:lapis_lazuli",
+    "p": "minecraft:paper"
+  },
+  "result": {
+    "id": "routerreborn:itemfilterchest"
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "iSi",
+    "SCS",
+    "iSi"
+  ],
+  "key": {
+    "i": "minecraft:iron_ingot",
+    "S": "minecraft:sugar",
+    "C": "minecraft:cake"
+  },
+  "result": {
+    "id": "routerreborn:speed"
+  }
+}

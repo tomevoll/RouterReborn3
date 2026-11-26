@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "rrr",
+    "gdg",
+    "rrr"
+  ],
+  "key": {
+    "r": "minecraft:redstone",
+    "g": "minecraft:glowstone_dust",
+    "d": "minecraft:diamond"
+  },
+  "result": {
+    "id": "routerreborn:cammo"
+  }
+}

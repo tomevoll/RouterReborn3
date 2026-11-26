@@ -5,13 +5,13 @@
     32
   ],
   "textures": {
-    "0": "routerreborn:items/pickaxe",
-    "top": "routerreborn:blocks/furnace/top",
-    "bottom": "routerreborn:blocks/furnace/bottom",
-    "bottom_side": "routerreborn:blocks/furnace/bottom_side",
-    "top_side": "routerreborn:blocks/furnace/top_side",
-    "lamp": "routerreborn:blocks/furnace/lampoff",
-    "particle": "routerreborn:items/pickaxe"
+    "0": "routerreborn:item/pickaxe",
+    "top": "routerreborn:block/furnace/top",
+    "bottom": "routerreborn:block/furnace/bottom",
+    "bottom_side": "routerreborn:block/furnace/bottom_side",
+    "top_side": "routerreborn:block/furnace/top_side",
+    "lamp": "routerreborn:block/furnace/lampoff",
+    "particle": "routerreborn:item/pickaxe"
   },
   "elements": [
     {

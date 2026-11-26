@@ -1,26 +1,27 @@
 package com.tomevoll.routerreborn.items;
 
+import org.jspecify.annotations.Nullable;
+
 import com.tomevoll.routerreborn.blocks.BlockConduit;
 import com.tomevoll.routerreborn.items.IUpgradable.UPGRADEINSTALLSTATE;
 
-import net.minecraft.world.level.block.Block;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.context.UseOnContext;
-import net.minecraft.world.level.block.entity.BlockEntity;
-import net.minecraft.world.InteractionResult;
-import net.minecraft.core.Direction;
-import net.minecraft.core.BlockPos;
-import net.minecraft.world.phys.BlockHitResult;
-import net.minecraft.world.level.ClipContext;
-import net.minecraft.network.chat.TextComponent;
-import net.minecraft.world.level.LevelReader;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.LevelReader;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.state.BlockState;
 
+/** Upgrade item: sneak-use on an {@link IUpgradable} block (on a conduit: on the connector plate) installs it. */
 public class ItemUpgrade extends Item {
 
-	String upgName = "";
+	final String upgName;
 
 	public ItemUpgrade(String upgname, Properties properties) {
 		super(properties);
@@ -32,77 +33,55 @@ public class ItemUpgrade extends Item {
 		return world.getBlockEntity(pos) instanceof IUpgradable;
 	}
 
-	InteractionResult installUpgrade(Item item, BlockEntity tile, Player player, Direction side) {
-
-		UPGRADEINSTALLSTATE status;
-
-		if (tile instanceof IUpgradable) {
-			status = ((IUpgradable) tile).onUpgradeUsed(this, side);
-
-			switch (status) {
-			case INSTALL_OK:
-				player.displayClientMessage(new TextComponent(this.upgName + " installed."), false);
-				return InteractionResult.SUCCESS;
-			case INSTALL_ALREADY_INSTALLED:
-				player.displayClientMessage(new TextComponent(this.upgName + " is already installed."), false);
-
-				return InteractionResult.FAIL;
-			case NOT_VALID:
-				player.displayClientMessage(new TextComponent(this.upgName + " upgrade not valid for this machine."), false);
-
-				return InteractionResult.FAIL;
-			case NOT_EXTRACT_MODE:
-
-				player.displayClientMessage(new TextComponent(this.upgName + " only valid on connectors set to Extract."), false);
-
-				return InteractionResult.FAIL;
-			default:
-				player.displayClientMessage(new TextComponent("Upgrade install failed."), false);
-
-				return InteractionResult.FAIL;
-			}
-
-		} else
+	InteractionResult installUpgrade(@Nullable BlockEntity tile, Player player, @Nullable Direction side) {
+		if (!(tile instanceof IUpgradable upgradable))
 			return InteractionResult.FAIL;
+
+		final UPGRADEINSTALLSTATE status = upgradable.onUpgradeUsed(this, side);
+		switch (status) {
+		case INSTALL_OK:
+			player.sendSystemMessage(Component.literal(this.upgName + " installed."));
+			return InteractionResult.SUCCESS;
+		case INSTALL_ALREADY_INSTALLED:
+			player.sendSystemMessage(Component.literal(this.upgName + " is already installed."));
+			return InteractionResult.FAIL;
+		case NOT_VALID:
+			player.sendSystemMessage(Component.literal(this.upgName + " upgrade not valid for this machine."));
+			return InteractionResult.FAIL;
+		case NOT_EXTRACT_MODE:
+			player.sendSystemMessage(Component.literal(this.upgName + " only valid on connectors set to Extract."));
+			return InteractionResult.FAIL;
+		default:
+			player.sendSystemMessage(Component.literal("Upgrade install failed."));
+			return InteractionResult.FAIL;
+		}
 	}
 
 	@Override
 	public InteractionResult useOn(UseOnContext context) {
-
 		return InteractionResult.PASS;
 	}
 
 	@Override
 	public InteractionResult onItemUseFirst(ItemStack stack, UseOnContext context) {
-
-		final Level world = context.getLevel();
-
-		if (world.isClientSide)
+		final Level level = context.getLevel();
+		final Player player = context.getPlayer();
+		if (level.isClientSide() || player == null || !player.isShiftKeyDown())
 			return super.onItemUseFirst(stack, context);
-		InteractionResult res = null;
 
-		if (context.getPlayer().isShiftKeyDown()) {
-			final BlockEntity	tile	= context.getLevel().getBlockEntity(context.getPos());
-
-			final Block			bl		= context.getLevel().getBlockState(context.getPos()).getBlock();
-			if (bl instanceof BlockConduit) {
-				final BlockHitResult	raytraceresult	= getPlayerPOVHitResult(context.getLevel(), context.getPlayer(), ClipContext.FluidMode.ANY);
-				final Direction				connector		= ((BlockConduit) bl).getConnectorDirectionHit(context.getLevel().getBlockState(context.getPos()), world, context.getPos(), raytraceresult);
-				if (connector != null)
-					res = this.installUpgrade(this, tile, context.getPlayer(), connector);
-				else
-					res = InteractionResult.FAIL;
-			} else
-				res = this.installUpgrade(this, tile, context.getPlayer(), null);
-			if (res == InteractionResult.SUCCESS)
-				context.getPlayer().getItemInHand(context.getHand()).shrink(1);
-
-			return res;
-
-			// return super.onItemUseFirst(player, world, pos, side, hitX, hitY, hitZ, hand);
+		final BlockPos pos = context.getClickedPos();
+		final BlockEntity tile = level.getBlockEntity(pos);
+		final BlockState state = level.getBlockState(pos);
+		final InteractionResult res;
+		if (state.getBlock() instanceof BlockConduit conduit) {
+			// the click location is the same point the old code got by raytracing again
+			final Direction connector = conduit.getConnectorDirectionHit(state, pos, context.getClickLocation());
+			res = connector != null ? this.installUpgrade(tile, player, connector) : InteractionResult.FAIL;
 		} else
-			return super.onItemUseFirst(stack, context);
+			res = this.installUpgrade(tile, player, null);
 
+		if (res == InteractionResult.SUCCESS)
+			player.getItemInHand(context.getHand()).shrink(1);
+		return res;
 	}
-
 }

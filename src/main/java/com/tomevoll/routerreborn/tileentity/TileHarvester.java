@@ -1,54 +1,62 @@
 package com.tomevoll.routerreborn.tileentity;
 
-import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Iterator;
+import java.util.List;
+
+import org.jspecify.annotations.Nullable;
 
 import com.tomevoll.routerreborn.Config;
 import com.tomevoll.routerreborn.ModBlocks;
-import com.tomevoll.routerreborn.gui.block.container.GuiContainerBase;
-import com.tomevoll.routerreborn.gui.block.modules.Module18SlotClient;
-import com.tomevoll.routerreborn.gui.block.modules.Module18SlotServer;
-import com.tomevoll.routerreborn.gui.block.modules.ModuleRedstoneClient;
+import com.tomevoll.routerreborn.gui.block.modules.Module18Slot;
+import com.tomevoll.routerreborn.gui.framework.GuiModule;
 import com.tomevoll.routerreborn.tileentity.abstracttiles.TileFarmingMachine;
 
-import net.minecraft.world.level.block.Block;
-import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.block.BushBlock;
-import net.minecraft.world.level.block.CropBlock;
-import net.minecraft.world.level.block.StemGrownBlock;
-import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.context.UseOnContext;
-import net.minecraft.world.item.Items;
-import net.minecraft.world.InteractionResult;
-import net.minecraft.core.Direction;
-import net.minecraft.world.InteractionHand;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.AttachedStemBlock;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.CropBlock;
+import net.minecraft.world.level.block.VegetationBlock;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.BlockHitResult;
-import net.minecraft.world.phys.Vec3;
-import net.minecraftforge.common.IPlantable;
-import net.minecraftforge.common.util.FakePlayer;
 
+/** Harvests fully grown crops (and stem-grown fruit like pumpkins/melons) and replants them from slots 9-17. */
 public class TileHarvester extends TileFarmingMachine {
 
-	public TileHarvester() {
-		super(ModBlocks.TILE_HARVESTER, Config.HARVESTER.RFPlant.get(), Config.HARVESTER.RFHarvest.get(), Config.HARVESTER.RFScan.get(), 18, 9, 17);
-		setHarvestTickrate(10);
+	private Iterator<BlockPos> plst = Collections.emptyIterator();
+
+	public TileHarvester(BlockPos pos, BlockState state) {
+		super(ModBlocks.TILE_HARVESTER.get(), pos, state, Config.HARVESTER.RFPlant.get(), Config.HARVESTER.RFHarvest.get(), Config.HARVESTER.RFScan.get(), 18, 9, 17);
+		this.setHarvestTickrate(10);
+	}
+
+	/**
+	 * 1.16's StemGrownBlock (pumpkin/melon) is gone: a block counts as stem-grown when an attached stem points at it.
+	 */
+	private boolean isStemGrown(BlockPos pos) {
+		for (final Direction d : Direction.Plane.HORIZONTAL) {
+			final BlockState n = this.level.getBlockState(pos.relative(d));
+			if (n.getBlock() instanceof AttachedStemBlock && n.getValue(AttachedStemBlock.FACING) == d.getOpposite())
+				return true;
+		}
+		return false;
 	}
 
 	@Override
-	protected void prePlantProcessLocation(BlockPos blockPos, FakePlayer fakePlayer, BlockHitResult raytrace) {
-		super.prePlantProcessLocation(blockPos, fakePlayer, raytrace);
-
-		fakePlayer.setItemInHand(InteractionHand.MAIN_HAND, Items.DIAMOND_HOE.getDefaultInstance());
-		fakePlayer.getItemInHand(InteractionHand.MAIN_HAND).useOn(new UseOnContext(fakePlayer, InteractionHand.MAIN_HAND, raytrace));
+	protected void prePlantProcessLocation(BlockPos blockPos, BlockHitResult raytrace) {
+		super.prePlantProcessLocation(blockPos, raytrace);
+		// till the soil first
+		this.useItemOn(Items.DIAMOND_HOE.getDefaultInstance(), raytrace);
 	}
 
 	@Override
-	protected boolean overridePlantFunc(BushBlock tree, ItemStack itm, BlockPos p, FakePlayer fakePlayer, int sap_slot) {
+	protected boolean overridePlantFunc(VegetationBlock tree, ItemStack itm, BlockPos p, int sap_slot) {
 		return true;
 	}
-
-	Iterator<BlockPos> plst = new ArrayList<BlockPos>().iterator();//
 
 	@Override
 	protected boolean runPlant() {
@@ -56,14 +64,14 @@ public class TileHarvester extends TileFarmingMachine {
 	}
 
 	@Override
-	protected boolean overrideBreakBlockFunc(BlockState s, BlockPos p, FakePlayer fakePlayer) {
-
-		ItemStack item = s.getBlock().asItem().getDefaultInstance();
+	protected boolean overrideBreakBlockFunc(BlockState s, BlockPos p) {
+		final ItemStack	item		= s.getBlock().asItem().getDefaultInstance();
+		final boolean	stemGrown	= this.isStemGrown(p);
 
 		super.breakBlock(s, p);
 
-		if (!(s.getBlock() instanceof StemGrownBlock))
-			plantSaplings(p, item);
+		if (!stemGrown)
+			this.plantSaplings(p, item);
 
 		return true;
 	}
@@ -73,73 +81,46 @@ public class TileHarvester extends TileFarmingMachine {
 		return false;
 	}
 
-	protected boolean plantSaplings(BlockPos p, ItemStack currentPos) {
-
+	/** Replant the crop that was just harvested at {@code p}, using the matching seed from the sapling slots. */
+	protected boolean plantSaplings(BlockPos p, ItemStack harvested) {
 		for (int v = this.sap_start; v <= this.sap_end; v++) {
 			final ItemStack itm = this.inventory.get(v);
-
-			if (!itm.isEmpty() && Block.byItem(itm.getItem()) instanceof IPlantable) {
-				final Block block = Block.byItem(itm.getItem());
-				if ((block instanceof BushBlock)) {
-					final BushBlock tree = (BushBlock) block;
-
-					if (ItemStack.isSame(currentPos, itm) && ItemStack.tagMatches(currentPos, itm)) {
-
-						final BlockHitResult raytrace = new BlockHitResult(new Vec3(0, 0, 0), Direction.UP, p.add(0, -1, 0), true).withDirection(Direction.UP).withPosition(p.add(0, -1, 0));
-
-						this.prePlantProcessLocation(p, fakePlayer, raytrace);
-						if ((tree.canSurvive(this.level.getBlockState(p.add(0, 0, 0)), this.level, p)) && (this.level.getBlockState(p).getBlock().isAir(this.level.getBlockState(p), this.level, p))) {
-							fakePlayer.setItemInHand(InteractionHand.MAIN_HAND, itm);
-
-							boolean ret = itm.useOn(new UseOnContext(fakePlayer, InteractionHand.MAIN_HAND, raytrace)) == InteractionResult.CONSUME;
-
-							this.inventory.set(v, fakePlayer.getItemInHand(InteractionHand.MAIN_HAND));
-							if (ret) {
-								// plantList.remove(p);
-								this.useEnergy(RF_PLANTING);
-								return true;
-							}
-						}
-					}
+			if (isPlantable(itm) && Block.byItem(itm.getItem()) instanceof VegetationBlock tree && ItemStack.isSameItemSameComponents(harvested, itm)) {
+				final BlockHitResult raytrace = hitTopOfBlockBelow(p);
+				this.prePlantProcessLocation(p, raytrace);
+				if (tree.defaultBlockState().canSurvive(this.level, p) && this.level.getBlockState(p).isAir() && this.useItemOn(itm, raytrace).consumesAction()) {
+					this.useEnergy(this.RF_PLANTING);
+					return true;
 				}
 			}
-		} // for
+		}
 		return false;
 	}
 
 	@Override
 	protected boolean runScan() {
-
-		if (this.harvestingList.isEmpty() && !plst.hasNext()) {
-
-			plst = BlockPos.betweenClosedStream(getAxisRange()).iterator();
+		if (this.harvestingList.isEmpty() && !this.plst.hasNext()) {
+			this.plst = BlockPos.betweenClosedStream(this.getAxisRange()).map(BlockPos::immutable).iterator();
 			return true;
-		} else {
-			for (int i = 0; i < 4; i++)
-				if (plst.hasNext()) {
-					BlockPos blockPos = plst.next().immutable();
-					if (!this.harvestingList.contains(blockPos) && !this.level.isEmptyBlock(blockPos)) {
-						BlockState state = world.getBlockState(blockPos);
-						if (state.getBlock() instanceof CropBlock) {
-							CropBlock crop = (CropBlock) state.getBlock();
-							if (crop.isMaxAge(state)) {
-								this.harvestingList.pushPose(blockPos);
-							}
-						} else if (state.getBlock() instanceof StemGrownBlock) {
-							this.harvestingList.pushPose(blockPos);
-						}
-					}
-				} else
-					break;
 		}
-
+		for (int i = 0; i < 4; i++) {
+			if (!this.plst.hasNext())
+				break;
+			final BlockPos blockPos = this.plst.next();
+			if (!this.harvestingList.contains(blockPos) && !this.level.isEmptyBlock(blockPos)) {
+				final BlockState state = this.level.getBlockState(blockPos);
+				if (state.getBlock() instanceof CropBlock crop) {
+					if (crop.isMaxAge(state))
+						this.harvestingList.push(blockPos);
+				} else if (this.isStemGrown(blockPos))
+					this.harvestingList.push(blockPos);
+			}
+		}
 		return true;
 	}
 
 	@Override
 	protected void checkScan() {
-		// this.plantSaplings();
-
 	}
 
 	@Override
@@ -165,24 +146,8 @@ public class TileHarvester extends TileFarmingMachine {
 	}
 
 	@Override
-	public void registerClientModules(GuiContainerBase container, Direction dir) {
-
-		container.registerModule(new Module18SlotClient(new ItemStack(ModBlocks.BLOCK_HARVESTER), true, dir, true));
-		super.registerClientModules(container, dir);
+	protected void registerModules(List<GuiModule> modules, @Nullable Direction side, Player player) {
+		modules.add(new Module18Slot(new ItemStack(ModBlocks.BLOCK_HARVESTER.get()), true, side, true));
+		super.registerModules(modules, side, player);
 	}
-
-	@Override
-	public void RegisterRedstoneModes(ModuleRedstoneClient handler, Direction side) {
-		handler.AddRedstoneMode("Always active", 0);
-		handler.AddRedstoneMode("Active High", 1);
-		handler.AddRedstoneMode("Active Low", 2);
-	}
-
-	@Override
-	public void registerServerModules(GuiContainerBase container, Direction dir) {
-
-		container.registerModule(new Module18SlotServer(dir));
-		super.registerServerModules(container, dir);
-	}
-
 }

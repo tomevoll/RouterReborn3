@@ -9,7 +9,7 @@ public interface IStorageNode {
 
 	int getItemCount();
 
-	ItemStack getCarried();
+	ItemStack getItemStack();
 
 	ItemStack getItemType();
 

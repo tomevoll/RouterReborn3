@@ -3,7 +3,7 @@
   "parent": "routerreborn:block/furnace",
   "ambientocclusion": true,
   "textures": {
-     "fireplace": "routerreborn:blocks/furnace/fireplace2",
-    "lamp": "routerreborn:blocks/furnace/lampon"
+     "fireplace": "routerreborn:block/furnace/fireplace2",
+    "lamp": "routerreborn:block/furnace/lampon"
   }
 }

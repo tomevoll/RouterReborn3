@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "xwx",
+    "rpr",
+    "xyx"
+  ],
+  "key": {
+    "x": "minecraft:iron_ingot",
+    "y": "minecraft:piston",
+    "w": "#minecraft:planks",
+    "p": "minecraft:oak_pressure_plate",
+    "r": "minecraft:cobblestone"
+  },
+  "result": {
+    "id": "routerreborn:eject"
+  }
+}

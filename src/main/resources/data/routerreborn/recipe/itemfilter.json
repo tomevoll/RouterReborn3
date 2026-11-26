@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "iri",
+    "gdg",
+    "ibi"
+  ],
+  "key": {
+    "i": "minecraft:iron_ingot",
+    "r": "minecraft:redstone_torch",
+    "g": "minecraft:gold_ingot",
+    "d": "minecraft:diamond",
+    "b": "minecraft:chest"
+  },
+  "result": {
+    "id": "routerreborn:itemfilter"
+  }
+}

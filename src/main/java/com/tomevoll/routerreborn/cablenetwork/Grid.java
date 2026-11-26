@@ -24,7 +24,7 @@ public class Grid {
 	}
 
 	public boolean containsInput(TileConduit tileConduit) {
-		for (final TileConduit tile : this.from)
+		for (final TileConduit tile : this.input)
 			if (tile.getBlockPos().equals(tileConduit.getBlockPos()))
 				return true;
 		return false;
@@ -55,12 +55,12 @@ public class Grid {
 
 	public void findAndRemoveInput(TileConduit tile) {
 		final List<TileConduit> lst = new ArrayList<TileConduit>();
-		for (final TileConduit t : this.from)
+		for (final TileConduit t : this.input)
 			if (tile.getBlockPos().equals(t.getBlockPos()))
 				lst.add(t);
 
 		for (final TileConduit t : lst)
-			this.from.remove(t);
+			this.input.remove(t);
 
 		lst.clear();
 	}
@@ -78,7 +78,7 @@ public class Grid {
 	}
 
 	public int getDimensions() {
-		return this.output.size() + this.from.size() + this.cable.size();
+		return this.output.size() + this.input.size() + this.cable.size();
 	}
 
 }

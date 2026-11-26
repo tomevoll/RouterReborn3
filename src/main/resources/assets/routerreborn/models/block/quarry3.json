@@ -5,8 +5,8 @@
     128
   ],
   "textures": {
-    "0": "routerreborn:blocks/quarry",
-    "particle": "routerreborn:blocks/quarry"
+    "0": "routerreborn:block/quarry",
+    "particle": "routerreborn:block/quarry"
   },
   "elements": [
     {

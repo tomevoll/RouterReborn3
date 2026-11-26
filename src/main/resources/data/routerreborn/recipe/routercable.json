@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "minecraft:glass",
+    "minecraft:chest",
+    "minecraft:glass"
+  ],
+  "result": {
+    "id": "routerreborn:routerconduit",
+    "count": 6
+  }
+}

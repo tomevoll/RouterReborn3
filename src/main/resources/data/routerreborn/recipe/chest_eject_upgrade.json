@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "iri",
+    "rpr",
+    "iri"
+  ],
+  "key": {
+    "i": "minecraft:iron_ingot",
+    "r": "minecraft:redstone",
+    "p": "minecraft:piston"
+  },
+  "result": {
+    "id": "routerreborn:itemejectchest"
+  }
+}

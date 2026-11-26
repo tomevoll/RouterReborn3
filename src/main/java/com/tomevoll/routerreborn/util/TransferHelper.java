@@ -3,14 +3,15 @@ package com.tomevoll.routerreborn.util;
 import com.tomevoll.routerreborn.tileentity.TileItemConduit;
 
 import java.util.ArrayList;
-import java.util.Collection;
 import java.util.List;
 import java.util.Set;
+import java.util.stream.Collectors;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.tags.SerializationTags;
 import net.minecraft.core.Direction;
-import net.minecraft.resources.ResourceLocation;
-import net.minecraftforge.items.CapabilityItemHandler;
+import net.minecraft.resources.Identifier;
+import net.minecraft.tags.TagKey;
+import net.minecraft.world.item.Item;
+import net.minecraftforge.common.capabilities.ForgeCapabilities;
 import net.minecraftforge.items.IItemHandler;
 
 public class TransferHelper {
@@ -29,14 +30,14 @@ public class TransferHelper {
 					return false;
 				if (stackToMatch.isEmpty())
 					return true;
-				return ItemStack.isSame(ret, stackToMatch);
+				return ItemStack.isSameItem(ret, stackToMatch);
 			} else
 				return false;
 		} else
 			for (int x = 0; x < handler.getSlots(); x++) {
 				final ItemStack ret = handler.extractItem(x, 64, true);
 				if (!ret.isEmpty())
-					if (stackToMatch.isEmpty() || ItemStack.isSame(ret, stackToMatch)) {
+					if (stackToMatch.isEmpty() || ItemStack.isSameItem(ret, stackToMatch)) {
 						if (filter == null || filter.checkFilter(ret))
 							return true;
 					}
@@ -60,14 +61,14 @@ public class TransferHelper {
 					return false;
 				if (stackToMatch.isEmpty())
 					return true;
-				return ItemStack.isSame(ret, stackToMatch);
+				return ItemStack.isSameItem(ret, stackToMatch);
 			} else
 				return false;
 		} else
 			for (int x = 0; x < handler.getSlots(); x++) {
 				final ItemStack ret = handler.extractItem(x, 64, true);
 				if (!ret.isEmpty() && !out.insertToAny(ret, true).isEmpty())
-					if (stackToMatch.isEmpty() || ItemStack.isSame(ret, stackToMatch)) {
+					if (stackToMatch.isEmpty() || ItemStack.isSameItem(ret, stackToMatch)) {
 						if (filter == null || filter.checkFilter(ret))
 							return true;
 					}
@@ -101,7 +102,7 @@ public class TransferHelper {
 					return ItemStack.EMPTY;
 				if (target.isEmpty())
 					return handler.extractItem(slot, limit, simulate);
-				if (ItemStack.isSame(ret, target))
+				if (ItemStack.isSameItem(ret, target))
 					return handler.extractItem(slot, limit, simulate);
 				else
 					return ItemStack.EMPTY;
@@ -111,7 +112,7 @@ public class TransferHelper {
 			for (int x = 0; x < handler.getSlots(); x++) {
 				final ItemStack ret = handler.extractItem(x, limit, true);
 				if (!ret.isEmpty())
-					if (target.isEmpty() || ItemStack.isSame(ret, target)) {
+					if (target.isEmpty() || ItemStack.isSameItem(ret, target)) {
 						if (filter == null || filter.checkFilter(ret))
 							return handler.extractItem(x, limit, simulate);
 					}
@@ -146,7 +147,7 @@ public class TransferHelper {
 					return ItemStack.EMPTY;
 				if (target.isEmpty())
 					return handler.extractItem(slot, limit, simulate);
-				if (ItemStack.isSame(ret, target))
+				if (ItemStack.isSameItem(ret, target))
 					return handler.extractItem(slot, limit, simulate);
 				else
 					return ItemStack.EMPTY;
@@ -156,7 +157,7 @@ public class TransferHelper {
 			for (int x = 0; x < handler.getSlots(); x++) {
 				final ItemStack ret = handler.extractItem(x, limit, true);
 				if (!ret.isEmpty() && !out.insertToAny(ret, true).isEmpty())
-					if (target.isEmpty() || ItemStack.isSame(ret, target)) {
+					if (target.isEmpty() || ItemStack.isSameItem(ret, target)) {
 						if (filter == null || filter.checkFilter(ret))
 							return handler.extractItem(x, limit, simulate);
 					}
@@ -180,7 +181,7 @@ public class TransferHelper {
 
 		// Go from start index to end
 		for (int i = startIndex; i < tiles.size(); i++) {
-			final IItemHandler handler = tiles.get(i).tile.getCapability(CapabilityItemHandler.ITEM_HANDLER_CAPABILITY, facing).orElse(null);
+			final IItemHandler handler = tiles.get(i).tile.getCapability(ForgeCapabilities.ITEM_HANDLER, facing).orElse(null);
 			if (handler != null)
 				// boolean canAccept = false;
 				for (int x = 0; x < handler.getSlots(); x++)
@@ -191,7 +192,7 @@ public class TransferHelper {
 
 		// from 0 to startIndex
 		for (int i = 0; i < startIndex; i++) {
-			final IItemHandler handler = tiles.get(i).tile.getCapability(CapabilityItemHandler.ITEM_HANDLER_CAPABILITY, facing).orElse(null);
+			final IItemHandler handler = tiles.get(i).tile.getCapability(ForgeCapabilities.ITEM_HANDLER, facing).orElse(null);
 			if (handler != null)
 				// boolean canAccept = false;
 				for (int x = 0; x < handler.getSlots(); x++)
@@ -204,13 +205,13 @@ public class TransferHelper {
 
 	public static int GetFirstCanExtractFrom(List<InfoTile> tiles, ItemStack stack, int slot, Direction side, ItemFilter filter, int startIndex) {
 		for (int i = startIndex; i < tiles.size(); i++) {
-			final IItemHandler handler = tiles.get(i).tile.getCapability(CapabilityItemHandler.ITEM_HANDLER_CAPABILITY, side).orElse(null);
+			final IItemHandler handler = tiles.get(i).tile.getCapability(ForgeCapabilities.ITEM_HANDLER, side).orElse(null);
 			if (handler != null)
 				if (CanExtractFrom(handler, stack, slot, filter))
 					return i;
 		}
 		for (int i = 0; i < startIndex; i++) {
-			final IItemHandler handler = tiles.get(i).tile.getCapability(CapabilityItemHandler.ITEM_HANDLER_CAPABILITY, side).orElse(null);
+			final IItemHandler handler = tiles.get(i).tile.getCapability(ForgeCapabilities.ITEM_HANDLER, side).orElse(null);
 			if (handler != null)
 				if (CanExtractFrom(handler, stack, slot, filter))
 					return i;
@@ -220,11 +221,11 @@ public class TransferHelper {
 
 	public static int GetFirstHasAndCanAcceptStack(List<InfoTile> tiles, ItemStack stack, Direction facing) {
 		for (int i = 0; i < tiles.size(); i++) {
-			final IItemHandler handler = tiles.get(i).tile.getCapability(CapabilityItemHandler.ITEM_HANDLER_CAPABILITY, facing).orElse(null);
+			final IItemHandler handler = tiles.get(i).tile.getCapability(ForgeCapabilities.ITEM_HANDLER, facing).orElse(null);
 			if (handler != null) {
 				boolean canAccept = false;
 				for (int x = 0; x < handler.getSlots(); x++) {
-					if (handler.getItem(x).sameItem(stack) || (oredictMatch(stack, handler.getItem(0)) || oredictMatch(stack, handler.getItem(x)))) {
+					if (ItemStack.isSameItem(handler.getStackInSlot(x), stack) || (oredictMatch(stack, handler.getStackInSlot(0)) || oredictMatch(stack, handler.getStackInSlot(x)))) {
 						if (handler.insertItem(x, stack.copy(), true).getCount() < stack.getCount())
 							return i;
 						if (canAccept)
@@ -246,7 +247,7 @@ public class TransferHelper {
 	public static int GetFirstSlotCanAcceptStack(List<InfoTile> tiles, ItemStack stack, int slot, int startIndex) {
 		// from startIndex to end
 		for (int i = startIndex; i < tiles.size(); i++) {
-			final IItemHandler handler = tiles.get(i).tile.getCapability(CapabilityItemHandler.ITEM_HANDLER_CAPABILITY, null).orElse(null);
+			final IItemHandler handler = tiles.get(i).tile.getCapability(ForgeCapabilities.ITEM_HANDLER, null).orElse(null);
 			if (handler != null) {
 				final boolean canAccept = handler.insertItem(slot, stack.copy(), true).getCount() < stack.getCount();
 				if (canAccept)
@@ -255,7 +256,7 @@ public class TransferHelper {
 		}
 
 		for (int i = 0; i < startIndex; i++) {
-			final IItemHandler handler = tiles.get(i).tile.getCapability(CapabilityItemHandler.ITEM_HANDLER_CAPABILITY, null).orElse(null);
+			final IItemHandler handler = tiles.get(i).tile.getCapability(ForgeCapabilities.ITEM_HANDLER, null).orElse(null);
 			if (handler != null) {
 				final boolean canAccept = handler.insertItem(slot, stack.copy(), true).getCount() < stack.getCount();
 				if (canAccept)
@@ -267,7 +268,7 @@ public class TransferHelper {
 
 	public static int GetFirstSlotHasAndCanAcceptStack(List<InfoTile> tiles, ItemStack stack, int slot) {
 		for (int i = 0; i < tiles.size(); i++) {
-			final IItemHandler handler = tiles.get(i).tile.getCapability(CapabilityItemHandler.ITEM_HANDLER_CAPABILITY, null).orElse(null);
+			final IItemHandler handler = tiles.get(i).tile.getCapability(ForgeCapabilities.ITEM_HANDLER, null).orElse(null);
 			if (handler != null) {
 				final boolean canAccept = handler.insertItem(slot, stack.copy(), true).getCount() < stack.getCount();
 				// boolean hasItem = false;
@@ -281,12 +282,12 @@ public class TransferHelper {
 	}
 
 	public static boolean HasTypeAndCanAcceptStack(InfoTile tile, Direction facing, ItemStack stack) {
-		final IItemHandler handler = tile.tile.getCapability(CapabilityItemHandler.ITEM_HANDLER_CAPABILITY, facing).orElse(null);
+		final IItemHandler handler = tile.tile.getCapability(ForgeCapabilities.ITEM_HANDLER, facing).orElse(null);
 		if (handler != null) {
 			boolean	canAccept	= false;
 			boolean	hasItem		= false;
 			for (int x = 0; x < handler.getSlots(); x++) {
-				if (handler.getItem(x).sameItem(stack) || (oredictMatch(stack, handler.getItem(0)) || oredictMatch(stack, handler.getItem(x)))) {
+				if (ItemStack.isSameItem(handler.getStackInSlot(x), stack) || (oredictMatch(stack, handler.getStackInSlot(0)) || oredictMatch(stack, handler.getStackInSlot(x)))) {
 					if (handler.insertItem(x, stack.copy(), true).getCount() < stack.getCount())
 						return true;
 					hasItem = true;
@@ -346,22 +347,26 @@ public class TransferHelper {
 
 	}
 
+	/**
+	 * True if both stacks share an ore/ingot/dust tag. 1.16 used "forge:ores/..." tags; 26.x uses the common "c:" tags,
+	 * both namespaces are accepted.
+	 */
 	public static boolean oredictMatch(ItemStack stack1, ItemStack stack2) {
-
-		final Collection<ResourceLocation>	list	= SerializationTags.getInstance().getItems().getMatchingTags(stack1.getItem());
-		final Set<ResourceLocation>			tags	= stack2.getItem().getTags();
-
-		if (list != null && list.size() > 0 && tags != null && tags.size() > 0)
-			for (final ResourceLocation res : tags)
-				if (res.getNamespace().equalsIgnoreCase("forge"))
-					if ((res.getPath().startsWith("ores/") || res.getPath().startsWith("ingots/") || res.getPath().startsWith("dusts/")))
-						if (list.contains(res))
-							return true;
-		return false;
+		if (stack1.isEmpty() || stack2.isEmpty())
+			return false;
+		final Set<TagKey<Item>> list = stack1.typeHolder().tags().collect(Collectors.toSet());
+		if (list.isEmpty())
+			return false;
+		return stack2.typeHolder().tags().anyMatch(tag -> {
+			final Identifier res = tag.location();
+			final String ns = res.getNamespace();
+			final String path = res.getPath();
+			return (ns.equals("forge") || ns.equals("c")) && (path.startsWith("ores/") || path.startsWith("ingots/") || path.startsWith("dusts/")) && list.contains(tag);
+		});
 	}
 
 	public static boolean SlotHasTypeAndCanAcceptStack(InfoTile tile, Direction facing, ItemStack stack, int slot) {
-		final IItemHandler handler = tile.tile.getCapability(CapabilityItemHandler.ITEM_HANDLER_CAPABILITY, facing).orElse(null);
+		final IItemHandler handler = tile.tile.getCapability(ForgeCapabilities.ITEM_HANDLER, facing).orElse(null);
 		if (handler != null) {
 			return handler.insertItem(slot, stack.copy(), true).getCount() < stack.getCount();
 
@@ -369,7 +374,7 @@ public class TransferHelper {
 			// return false;
 
 			/*
-			 * for (int x = 0; x < handler.getSlots(); x++) { if (handler.getItem(x).sameItem(stack) || oredictMatch(stack, handler.getItem(x))) { return true; } }
+			 * for (int x = 0; x < handler.getSlots(); x++) { if (ItemStack.isSameItem(handler.getStackInSlot(x), stack) || oredictMatch(stack, handler.getStackInSlot(x))) { return true; } }
 			 */
 		}
 		return false;

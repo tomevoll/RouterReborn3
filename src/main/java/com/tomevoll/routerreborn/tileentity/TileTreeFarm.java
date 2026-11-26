@@ -1,39 +1,41 @@
 package com.tomevoll.routerreborn.tileentity;
 
+import java.util.List;
+
+import org.jspecify.annotations.Nullable;
+
 import com.tomevoll.routerreborn.Config;
 import com.tomevoll.routerreborn.ModBlocks;
-import com.tomevoll.routerreborn.gui.block.container.GuiContainerBase;
-import com.tomevoll.routerreborn.gui.block.modules.Module10SlotClient;
-import com.tomevoll.routerreborn.gui.block.modules.Module10SlotServer;
-import com.tomevoll.routerreborn.gui.block.modules.ModuleRedstoneClient;
+import com.tomevoll.routerreborn.gui.block.modules.Module10Slot;
+import com.tomevoll.routerreborn.gui.framework.GuiModule;
 import com.tomevoll.routerreborn.tileentity.abstracttiles.TileFarmingMachine;
 import com.tomevoll.routerreborn.util.TreeScanner;
 
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
-import net.minecraft.core.Direction;
-import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.block.state.BlockState;
 
+/** Cuts down trees in range (logs + leaves found by {@link TreeScanner}) and replants saplings from slot 9. */
 public class TileTreeFarm extends TileFarmingMachine {
-	TreeScanner SCANNER = null;
+	private @Nullable TreeScanner scanner = null;
 
-	public TileTreeFarm() {
-		super(ModBlocks.TILE_TREE_FARM, Config.TREEFARM.RFPlant.get(), Config.TREEFARM.RFHarvest.get(), Config.TREEFARM.RFScan.get(), 10, 9, 9);
+	public TileTreeFarm(BlockPos pos, BlockState state) {
+		super(ModBlocks.TILE_TREE_FARM.get(), pos, state, Config.TREEFARM.RFPlant.get(), Config.TREEFARM.RFHarvest.get(), Config.TREEFARM.RFScan.get(), 10, 9, 9);
 	}
 
 	@Override
 	protected void checkScan() {
-		if (!this.SCANNER.isScanning)
-			if (!this.SCANNER.doneList.isEmpty()) {
+		if (this.scanner != null && !this.scanner.isScanning && !this.scanner.doneList.isEmpty()) {
+			for (final BlockPos blockPos : this.scanner.doneList)
+				if (!this.harvestingList.contains(blockPos) && !this.level.isEmptyBlock(blockPos))
+					this.harvestingList.push(blockPos);
 
-				for (final BlockPos blockPos : this.SCANNER.doneList)
-					if (!this.harvestingList.contains(blockPos) && !this.level.isEmptyBlock(blockPos))
-						this.harvestingList.pushPose(blockPos);
-
-				this.harvestingList.sort(this.SCANNER.new CustomComparatorY());
-				// this.harvestingList.sort(this.SCANNER.new CustomComparatorXY());
-				this.SCANNER.doneList.clear();
-			}
+			this.harvestingList.sort(new TreeScanner.CustomComparatorY());
+			this.scanner.doneList.clear();
+		}
 	}
 
 	@Override
@@ -48,57 +50,38 @@ public class TileTreeFarm extends TileFarmingMachine {
 
 	@Override
 	protected boolean runScan() {
-		if (this.SCANNER == null)
-			this.SCANNER = new TreeScanner(this.level, this.worldPosition, this.getAxisRange());
-		if (this.SCANNER.doneList.isEmpty() || this.SCANNER.isScanning)
-			this.SCANNER.scan();
-
+		if (this.scanner == null)
+			this.scanner = new TreeScanner(this.level, this.worldPosition, this.getAxisRange());
+		if (this.scanner.doneList.isEmpty() || this.scanner.isScanning)
+			this.scanner.scan();
 		return true;
+	}
+
+	private void rangeChanged() {
+		if (this.level != null && !this.level.isClientSide()) {
+			if (this.scanner != null)
+				this.scanner.SetRange(this.getAxisRange());
+			else
+				this.scanner = new TreeScanner(this.level, this.worldPosition, this.getAxisRange());
+			this.harvestingList.clear();
+		}
 	}
 
 	@Override
 	public void setOffsetY(int val) {
 		super.setOffsetY(val);
-		if (!this.level.isClientSide) {
-			if (this.SCANNER != null)
-				this.SCANNER.SetRange(this.getAxisRange());
-			else
-				this.SCANNER = new TreeScanner(this.level, this.worldPosition, this.getAxisRange());
-			this.harvestingList.clear();
-		}
+		this.rangeChanged();
 	}
 
 	@Override
 	public void setRange(Direction facing, int range) {
 		super.setRange(facing, range);
-		if (!this.level.isClientSide) {
-			if (this.SCANNER != null)
-				this.SCANNER.SetRange(this.getAxisRange());
-			else
-				this.SCANNER = new TreeScanner(this.level, this.worldPosition, this.getAxisRange());
-			this.harvestingList.clear();
-		}
+		this.rangeChanged();
 	}
 
 	@Override
-	public void registerClientModules(GuiContainerBase container, Direction dir) {
-
-		container.registerModule(new Module10SlotClient(new ItemStack(ModBlocks.BLOCK_TREE_FARM), true, dir));
-		super.registerClientModules(container, dir);
+	protected void registerModules(List<GuiModule> modules, @Nullable Direction side, Player player) {
+		modules.add(new Module10Slot(new ItemStack(ModBlocks.BLOCK_TREE_FARM.get()), true, side));
+		super.registerModules(modules, side, player);
 	}
-
-	@Override
-	public void RegisterRedstoneModes(ModuleRedstoneClient handler, Direction side) {
-		handler.AddRedstoneMode("Always active", 0);
-		handler.AddRedstoneMode("Active High", 1);
-		handler.AddRedstoneMode("Active Low", 2);
-	}
-
-	@Override
-	public void registerServerModules(GuiContainerBase container, Direction dir) {
-
-		container.registerModule(new Module10SlotServer(dir));
-		super.registerServerModules(container, dir);
-	}
-
 }

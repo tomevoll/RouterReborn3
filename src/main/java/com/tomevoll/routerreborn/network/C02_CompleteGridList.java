@@ -1,63 +1,46 @@
 package com.tomevoll.routerreborn.network;
 
-import com.tomevoll.routerreborn.gui.block.container.GuiContainerBase;
-import com.tomevoll.routerreborn.gui.craftgrid.beta.ContainerGridBase;
-import com.tomevoll.routerreborn.gui.craftgrid.beta.GridItem;
-import com.tomevoll.routerreborn.gui.item.container.ItemContainerBase;
-import net.minecraft.client.Minecraft;
-import net.minecraft.world.inventory.AbstractContainerMenu;
-import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.Tag;
-import net.minecraft.nbt.ListTag;
-import net.minecraft.network.FriendlyByteBuf;
-import net.minecraftforge.common.util.Constants;
-import net.minecraftforge.fml.network.NetworkEvent;
-
 import java.util.ArrayList;
 import java.util.List;
-import java.util.function.Supplier;
 
+import com.tomevoll.routerreborn.gui.craftgrid.beta.ContainerGridBase;
+import com.tomevoll.routerreborn.gui.craftgrid.beta.GridItem;
+
+import net.minecraft.client.Minecraft;
+import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraftforge.event.network.CustomPayloadEvent;
+
+/** Server to client: the complete list of storage entries for the open storage terminal. */
 public class C02_CompleteGridList {
-    List<GridItem> gridItems;
-    public C02_CompleteGridList(List<GridItem> gridItems) {
-        this.gridItems = gridItems;
-    }
-    public C02_CompleteGridList(FriendlyByteBuf buf) {
-        ListTag lst = buf.readNbt().getList("list", Constants.NBT.TAG_COMPOUND);
-        gridItems = new ArrayList<>();
+	List<GridItem> gridItems;
 
-        for(int x = 0; x < lst.size(); x++)
-        {
-            CompoundTag nbt = lst.getCompound(x);
-            GridItem item = GridItem.fromNBT(nbt);
-            gridItems.add(item);
-        }
+	public C02_CompleteGridList(List<GridItem> gridItems) {
+		this.gridItems = gridItems;
+	}
 
-    }
-    public static void encode(C02_CompleteGridList msg, FriendlyByteBuf buf) {
+	public C02_CompleteGridList(RegistryFriendlyByteBuf buf) {
+		final int n = buf.readVarInt();
+		this.gridItems = new ArrayList<>(n);
+		for (int i = 0; i < n; i++)
+			this.gridItems.add(GridItem.read(buf));
+	}
 
-        ListTag lst = new ListTag();
-        for(GridItem grid : msg.gridItems)
-        {
-            CompoundTag nbt = new CompoundTag();
-            grid.save(nbt);
-            lst.add(nbt);
-        }
-        CompoundTag nbt = new CompoundTag();
-        nbt.put("list",lst);
-        buf.writeNbt(nbt);
-    }
-    public static class Handler {
-        public static void handle(C02_CompleteGridList msg, Supplier<NetworkEvent.Context> ctx) {
-            ctx.get().enqueueWork(() -> {
-                // Work that needs to be threadsafe (most work)
-                final Minecraft mc			= Minecraft.getInstance();
-                final AbstractContainerMenu container	= mc.player.containerMenu;
-                if (container instanceof ContainerGridBase)
-                    ((ContainerGridBase) container).handleSetAllGridItemsPacket(msg.gridItems);
-            });
-            ctx.get().setPacketHandled(true);
-        }
-    }
+	public static void encode(C02_CompleteGridList msg, RegistryFriendlyByteBuf buf) {
+		buf.writeVarInt(msg.gridItems.size());
+		for (final GridItem grid : msg.gridItems)
+			grid.write(buf);
+	}
 
+	public static void handle(C02_CompleteGridList msg, CustomPayloadEvent.Context ctx) {
+		ctx.enqueueWork(() -> ClientHandler.handle(msg));
+		ctx.setPacketHandled(true);
+	}
+
+	private static final class ClientHandler {
+		static void handle(C02_CompleteGridList msg) {
+			final var player = Minecraft.getInstance().player;
+			if (player != null && player.containerMenu instanceof ContainerGridBase container)
+				container.handleSetAllGridItemsPacket(msg.gridItems);
+		}
+	}
 }

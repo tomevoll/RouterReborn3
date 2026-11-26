@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "iii",
+    "ifi",
+    "ici"
+  ],
+  "key": {
+    "i": "minecraft:iron_ingot",
+    "f": "minecraft:furnace",
+    "c": "routerreborn:coppercoil"
+  },
+  "result": {
+    "id": "routerreborn:furnace"
+  }
+}

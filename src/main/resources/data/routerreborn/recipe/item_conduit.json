@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "iii",
+    "cRc",
+    "iii"
+  ],
+  "key": {
+    "i": "minecraft:iron_ingot",
+    "R": "minecraft:chest",
+    "c": "minecraft:copper_ingot"
+  },
+  "result": {
+    "id": "routerreborn:itemconduit",
+    "count": 9
+  }
+}

@@ -2,21 +2,17 @@ package com.tomevoll.routerreborn.blocks;
 
 import com.tomevoll.routerreborn.tileentity.TileRouterConduit;
 
-import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.block.SoundType;
-import net.minecraft.world.level.material.Material;
+import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.block.entity.BlockEntity;
-import net.minecraft.world.level.BlockGetter;
+import net.minecraft.world.level.block.state.BlockState;
 
 public class BlockRouterConduit extends BlockConduit {
-	public BlockRouterConduit() {
-		super(Properties.create(Material.DIRT).sound(SoundType.METAL).strength(1.0f));
-
-		this.setRegistryName("routerconduit");
+	public BlockRouterConduit(Properties properties) {
+		super(properties);
 	}
 
 	@Override
-	public BlockEntity createTileEntity(BlockState state, BlockGetter world) {
-		return new TileRouterConduit();
+	public BlockEntity newBlockEntity(BlockPos pos, BlockState state) {
+		return new TileRouterConduit(pos, state);
 	}
 }

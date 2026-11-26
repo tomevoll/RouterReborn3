@@ -1,36 +1,35 @@
 package com.tomevoll.routerreborn.util;
 
+import org.jspecify.annotations.Nullable;
+
+import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.MutableComponent;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
-import net.minecraft.core.BlockPos;
-import net.minecraft.network.chat.MutableComponent;
-import net.minecraft.network.chat.TranslatableComponent;
-import net.minecraft.world.level.Level;
 
+/** A block entity found by a scanner, with its block's translation key (used by the machine filter). */
 public class InfoTile {
 	public String		invName		= "";
 	public boolean		isPassthrew	= false;
 	public BlockPos		pos;
 	public BlockEntity	tile;
 
-	public InfoTile(BlockEntity tile, Level worldObj, BlockPos position, boolean isPassthrew) {
+	public InfoTile(BlockEntity tile, @Nullable Level level, BlockPos position, boolean isPassthrew) {
 		this.tile = tile;
-		this.invName = this.getTileName(tile, worldObj);
-		this.worldPosition = position;
+		this.invName = this.getTileName(tile, level);
+		this.pos = position;
 		this.isPassthrew = isPassthrew;
 	}
 
-	public String getTileName(BlockEntity tile, Level worldObj) {
-
+	public String getTileName(@Nullable BlockEntity tile, @Nullable Level level) {
 		if (tile == null)
 			return "NULL";
-
-		final Block blc = tile.getBlockState().getBlock();
-		// blc.getName();
-		return blc.getDescriptionId();// .getRegistryName() .getPath().toString();// .getName().getString();
+		return tile.getBlockState().getBlock().getDescriptionId();
 	}
 
 	public MutableComponent getName(Block blc) {
-		return new TranslatableComponent(blc.getDescriptionId());
+		return Component.translatable(blc.getDescriptionId());
 	}
 }

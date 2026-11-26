@@ -1,37 +1,47 @@
 package com.tomevoll.routerreborn.items;
 
-import com.tomevoll.routerreborn.gui.item.ItemGuiModuleBase;
 import com.tomevoll.routerreborn.util.ChestUtil;
 
+import net.minecraft.core.Direction;
 import net.minecraft.world.Container;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.level.block.entity.BlockEntity;
-import net.minecraft.core.Direction;
 import net.minecraft.world.level.Level;
-import net.minecraftforge.items.CapabilityItemHandler;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraftforge.common.capabilities.ForgeCapabilities;
 import net.minecraftforge.items.IItemHandler;
 
+/** Pushes items from the chest into the inventory on the upgrade's side (once a second). */
 public class ItemChestUpgradeEject extends ItemChestUpgradeBase {
 
 	public ItemChestUpgradeEject(Properties properties) {
 		super(properties);
-		this.setName("item.routerreborn.itemejectchest");
+	}
 
+	/** Item handler of the neighbour on {@code side}, accessed from {@code face} (null = the facing side). */
+	protected static IItemHandler getHandler(BlockEntity[] inv, int side, Direction face) {
+		final BlockEntity tile = inv[side];
+		return tile == null ? null : tile.getCapability(ForgeCapabilities.ITEM_HANDLER, face).orElse(null);
+	}
+
+	/** Move items between chest and neighbour; true = push into the neighbour. */
+	protected boolean push() {
+		return true;
+	}
+
+	protected void transfer(Container chest, IItemHandler it, ItemStack[] filters) {
+		if (this.push())
+			ChestUtil.moveToItemHandler(chest, it, filters);
+		else
+			ChestUtil.moveFromItemHandler(it, chest, filters);
 	}
 
 	@Override
 	public void doUpgradeUpdate(Level world, int side, ItemStack[] upgrades, Container chest, ItemStack myStack, BlockEntity[] inv) {
-
-		if (world.isClientSide || world.getLevelData().getGameTime() % 20 != 0)
+		if (world.isClientSide() || world.getGameTime() % 20 != 0)
 			return;
-
-		final BlockEntity tmpTile = inv[side]; // world.getBlockEntity(x, y, z);
-		if (tmpTile != null && tmpTile.getCapability(CapabilityItemHandler.ITEM_HANDLER_CAPABILITY, Direction.values()[side].getOpposite()).isPresent()) {
-			final IItemHandler it = tmpTile.getCapability(CapabilityItemHandler.ITEM_HANDLER_CAPABILITY, Direction.values()[side].getOpposite()).orElse(null);
-			if (it != null)
-				ChestUtil.moveToItemHandler(chest, it, upgrades);
-
-		}
+		final IItemHandler it = getHandler(inv, side, Direction.from3DDataValue(side).getOpposite());
+		if (it != null)
+			this.transfer(chest, it, upgrades);
 	}
 
 	@Override
@@ -58,14 +68,4 @@ public class ItemChestUpgradeEject extends ItemChestUpgradeBase {
 	public boolean isWhiteListMode() {
 		return false;
 	}
-
-	@Override
-	public ItemGuiModuleBase registerScreen() {
-		return null;
-	}
-
-	@Override
-	public void setValue(int id, int value, ItemStack myStack, String senderModule) {
-	}
-
 }

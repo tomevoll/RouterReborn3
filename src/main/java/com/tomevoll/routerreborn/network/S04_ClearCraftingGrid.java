@@ -1,48 +1,34 @@
 package com.tomevoll.routerreborn.network;
 
 import com.tomevoll.routerreborn.gui.craftgrid.beta.ContainerGridBase;
-import com.tomevoll.routerreborn.gui.craftgrid.beta.GridItem;
+
+import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.inventory.AbstractContainerMenu;
-import net.minecraft.world.item.ItemStack;
-import net.minecraft.nbt.CompoundTag;
-import net.minecraft.network.FriendlyByteBuf;
-import net.minecraftforge.fml.network.NetworkEvent;
+import net.minecraftforge.event.network.CustomPayloadEvent;
 
-import java.util.function.Supplier;
-
+/** Client to server: move everything in the terminal's crafting grid back into storage. */
 public class S04_ClearCraftingGrid {
 
-    int slotNumber;
+	int slotNumber;
 
-    public S04_ClearCraftingGrid() {
+	public S04_ClearCraftingGrid() {
+		this.slotNumber = 1;
+	}
 
-        this.index = 1;
-    }
+	public S04_ClearCraftingGrid(RegistryFriendlyByteBuf buf) {
+		this.slotNumber = buf.readVarInt();
+	}
 
-    public S04_ClearCraftingGrid(FriendlyByteBuf buffer) {
+	public static void encode(S04_ClearCraftingGrid msg, RegistryFriendlyByteBuf buf) {
+		buf.writeVarInt(msg.slotNumber);
+	}
 
-        this.index = buffer.readInt();
-    }
-
-
-    public static void encode(S04_ClearCraftingGrid msg, FriendlyByteBuf buf) {
-
-
-        buf.writeInt(1);
-    }
-
-    public static class Handler {
-        public static void handle(S04_ClearCraftingGrid msg, Supplier<NetworkEvent.Context> ctx) {
-            ctx.get().enqueueWork(() -> {
-                // Work that needs to be threadsafe (most work)
-                final ServerPlayer sender		= ctx.get().getSender();	// the client that sent this packet
-                final AbstractContainerMenu container	= sender.containerMenu;
-                if (container instanceof ContainerGridBase)
-                    ((ContainerGridBase) container).clearCraftingGrid(sender);
-            });
-            ctx.get().setPacketHandled(true);
-        }
-    }
-
+	public static void handle(S04_ClearCraftingGrid msg, CustomPayloadEvent.Context ctx) {
+		ctx.enqueueWork(() -> {
+			final ServerPlayer sender = ctx.getSender();
+			if (sender != null && sender.containerMenu instanceof ContainerGridBase container)
+				container.clearCraftingGrid(sender);
+		});
+		ctx.setPacketHandled(true);
+	}
 }

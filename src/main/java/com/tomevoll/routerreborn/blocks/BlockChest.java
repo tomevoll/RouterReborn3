@@ -1,94 +1,91 @@
 package com.tomevoll.routerreborn.blocks;
 
+import java.util.ArrayList;
+import java.util.List;
+import java.util.function.BiPredicate;
+
+import org.jspecify.annotations.Nullable;
+
 import com.tomevoll.routerreborn.ModBlocks;
 import com.tomevoll.routerreborn.tileentity.TileSpecialChest;
 
 import it.unimi.dsi.fastutil.floats.Float2FloatFunction;
-import java.util.function.BiPredicate;
-import net.minecraft.world.level.block.Block;
-import net.minecraft.world.level.block.RenderShape;
-import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.block.ChestBlock;
-import net.minecraft.world.level.block.SoundType;
-import net.minecraft.world.level.material.Material;
-import net.minecraft.world.Containers;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.context.BlockPlaceContext;
-import net.minecraft.world.level.block.state.properties.DirectionProperty;
-import net.minecraft.world.level.block.state.properties.EnumProperty;
+import net.minecraft.world.level.BlockGetter;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.LevelAccessor;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.ChestBlock;
+import net.minecraft.world.level.block.DoubleBlockCombiner;
+import net.minecraft.world.level.block.RenderShape;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.entity.LidBlockEntity;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.block.state.properties.ChestType;
-import net.minecraft.world.level.block.entity.LidBlockEntity;
-import net.minecraft.world.level.block.entity.BlockEntity;
-import net.minecraft.world.level.block.DoubleBlockCombiner;
-import net.minecraft.core.Direction;
-import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.block.state.properties.EnumProperty;
+import net.minecraft.world.level.storage.loot.LootParams;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.VoxelShape;
-import net.minecraft.world.level.BlockGetter;
-import net.minecraft.world.level.LevelAccessor;
-import net.minecraft.world.level.Level;
-import net.minecraftforge.api.distmarker.Dist;
-import net.minecraftforge.api.distmarker.OnlyIn;
 
-public class BlockChest<E extends BlockEntity> extends AbstractGuiBlock {
-	public static final DirectionProperty		FACING	= BlockStateProperties.HORIZONTAL_FACING;
+/**
+ * The special chest. Has the vanilla chest TYPE property and combiner helpers for the renderer, but is always placed
+ * as SINGLE (as in the original mod).
+ */
+public class BlockChest extends AbstractGuiBlock {
+	public static final EnumProperty<Direction>	FACING	= BlockStateProperties.HORIZONTAL_FACING;
 	protected static final VoxelShape			model	= Block.box(1.0D, 0.0D, 1.0D, 15.0D, 14.0D, 15.0D);
 	public static final EnumProperty<ChestType>	TYPE	= BlockStateProperties.CHEST_TYPE;
 
-	@OnlyIn(Dist.CLIENT)
-	public static DoubleBlockCombiner.ICallbackWrapper<? extends TileSpecialChest> combine(BlockState state, Level world, BlockPos pos, boolean override) {
-		BiPredicate<LevelAccessor, BlockPos> bipredicate;
-		if (override)
-			bipredicate = (worldIn, posIn) -> {
-				return false;
-			};
-		else
-			bipredicate = ChestBlock::isChestBlockedAt;
-
-		return DoubleBlockCombiner.combineWithNeigbour(ModBlocks.CHEST_TILE, BlockChest::getBlockType, BlockChest::getConnectedDirection, FACING, state, world, pos, bipredicate);
+	public static DoubleBlockCombiner.NeighborCombineResult<? extends TileSpecialChest> combine(BlockState state, Level world, BlockPos pos, boolean override) {
+		final BiPredicate<LevelAccessor, BlockPos> blocked = override ? (w, p) -> false : ChestBlock::isChestBlockedAt;
+		return DoubleBlockCombiner.combineWithNeigbour(ModBlocks.CHEST_TILE.get(), BlockChest::getBlockType, BlockChest::getConnectedDirection, FACING, state, world, pos, blocked);
 	}
 
-	public static DoubleBlockCombiner.Type getBlockType(BlockState state) {
-		return DoubleBlockCombiner.Type.SINGLE;
+	public static DoubleBlockCombiner.BlockType getBlockType(BlockState state) {
+		return switch (state.getValue(TYPE)) {
+		case SINGLE -> DoubleBlockCombiner.BlockType.SINGLE;
+		case RIGHT -> DoubleBlockCombiner.BlockType.FIRST;
+		case LEFT -> DoubleBlockCombiner.BlockType.SECOND;
+		};
 	}
 
 	public static Direction getConnectedDirection(BlockState state) {
-		final Direction direction = state.get(FACING);
-		return state.get(TYPE) == ChestType.LEFT ? direction.getClockWise() : direction.getCounterClockWise();
+		final Direction direction = state.getValue(FACING);
+		return state.getValue(TYPE) == ChestType.LEFT ? direction.getClockWise() : direction.getCounterClockWise();
 	}
 
-	@OnlyIn(Dist.CLIENT)
-	public static DoubleBlockCombiner.ICallback<TileSpecialChest, Float2FloatFunction> opennessCombiner(final LidBlockEntity lid) {
-		return new DoubleBlockCombiner.ICallback<TileSpecialChest, Float2FloatFunction>() {
+	public static DoubleBlockCombiner.Combiner<TileSpecialChest, Float2FloatFunction> opennessCombiner(final LidBlockEntity lid) {
+		return new DoubleBlockCombiner.Combiner<>() {
 			@Override
 			public Float2FloatFunction acceptNone() {
 				return lid::getOpenNess;
 			}
 
 			@Override
-			public Float2FloatFunction acceptSingle(TileSpecialChest p_225538_1_) {
-				return p_225538_1_::getOpenNess;
+			public Float2FloatFunction acceptSingle(TileSpecialChest single) {
+				return single::getOpenNess;
 			}
 
 			@Override
-			public Float2FloatFunction acceptDouble(TileSpecialChest p_225539_1_, TileSpecialChest p_225539_2_) {
-				return (angle) -> {
-					return Math.max(p_225539_1_.getOpenNess(angle), p_225539_2_.getOpenNess(angle));
-				};
+			public Float2FloatFunction acceptDouble(TileSpecialChest first, TileSpecialChest second) {
+				return angle -> Math.max(first.getOpenNess(angle), second.getOpenNess(angle));
 			}
 		};
 	}
 
-	public BlockChest() {
-		super(Properties.create(Material.DIRT).sound(SoundType.METAL).strength(2.0f));
-		this.setRegistryName("specialchest");
+	public BlockChest(Properties properties) {
+		super(properties);
 		this.registerDefaultState(this.stateDefinition.any().setValue(FACING, Direction.NORTH).setValue(TYPE, ChestType.SINGLE));
 	}
 
 	@Override
-	public BlockEntity createTileEntity(BlockState state, BlockGetter world) {
-		return new TileSpecialChest();
+	public @Nullable BlockEntity newBlockEntity(BlockPos pos, BlockState state) {
+		return new TileSpecialChest(pos, state);
 	}
 
 	@Override
@@ -96,46 +93,35 @@ public class BlockChest<E extends BlockEntity> extends AbstractGuiBlock {
 		builder.add(FACING, TYPE);
 	}
 
+	/** Drawn by the block entity renderer only. */
 	@Override
-	public RenderShape getRenderShape(BlockState state) {
-		return RenderShape.ENTITYBLOCK_ANIMATED;
+	protected RenderShape getRenderShape(BlockState state) {
+		return RenderShape.INVISIBLE;
 	}
 
 	@Override
-	public VoxelShape getShape(BlockState state, BlockGetter worldIn, BlockPos pos, CollisionContext context) {
+	protected VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
 		return model;
 	}
 
 	@Override
 	public BlockState getStateForPlacement(BlockPlaceContext context) {
-		final ChestType	chesttype	= ChestType.SINGLE;
-		final Direction	direction	= context.getHorizontalDirection().getOpposite();
-		return this.defaultBlockState().setValue(FACING, direction).setValue(TYPE, chesttype);
+		return this.defaultBlockState().setValue(FACING, context.getHorizontalDirection().getOpposite()).setValue(TYPE, ChestType.SINGLE);
 	}
 
-	@OnlyIn(Dist.CLIENT)
-	public boolean hasCustomBreakingProgress(BlockState state) {
-		return true;
-	}
-
+	/** Lid open count arrives as block event 1. */
 	@Override
-	public boolean hasTileEntity(BlockState state) {
-		return true;
+	protected boolean triggerEvent(BlockState state, Level level, BlockPos pos, int b0, int b1) {
+		super.triggerEvent(state, level, pos, b0, b1);
+		final BlockEntity be = level.getBlockEntity(pos);
+		return be != null && be.triggerEvent(b0, b1);
 	}
 
+	/** The old AbstractGuiBlock dropped the block itself (there are no loot tables). */
 	@Override
-	public void onRemove(BlockState state, Level worldIn, BlockPos pos, BlockState newState, boolean isMoving) {
-		if (state.getBlock() != newState.getBlock()) {
-			final BlockEntity tileentity = worldIn.getBlockEntity(pos);
-			if (tileentity instanceof TileSpecialChest) {
-				Containers.dropContents(worldIn, pos, (TileSpecialChest) tileentity);
-				//
-				// ((TileSpecialChest) tileentity).dropExtraItems();
-				worldIn.updateNeighbourForOutputSignal(pos, this);
-			}
-		}
-		// call this so the tileentity get removed
-		super.onRemove(state, worldIn, pos, newState, isMoving);
+	protected List<ItemStack> getDrops(BlockState state, LootParams.Builder builder) {
+		final List<ItemStack> lst = new ArrayList<>(super.getDrops(state, builder));
+		lst.add(new ItemStack(this));
+		return lst;
 	}
-
 }

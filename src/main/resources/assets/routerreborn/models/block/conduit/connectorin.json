@@ -5,7 +5,7 @@
     32
   ],
   "textures": {
-    "4": "routerreborn:blocks/conduit/connectoro"
+    "4": "routerreborn:block/conduit/connectoro"
   },
   "elements": [
     {

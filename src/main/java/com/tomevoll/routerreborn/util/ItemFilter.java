@@ -1,15 +1,17 @@
 package com.tomevoll.routerreborn.util;
 
+import java.util.List;
+
 import com.tomevoll.routerreborn.tileentity.TileConduit;
 import com.tomevoll.routerreborn.tileentity.abstracttiles.AbstractConduitConnector;
 
-import java.util.List;
-import net.minecraft.world.Containers;
+import net.minecraft.world.ItemStackWithSlot;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.ListTag;
 import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.storage.ValueInput;
+import net.minecraft.world.level.storage.ValueOutput;
 
+/** Item conduit side / router item filter: 9 ghost slots plus whitelist/meta/tag/keep-stock options. */
 public class ItemFilter extends AbstractConduitConnector {
 
 	private boolean				isKeepStock	= false;
@@ -24,7 +26,6 @@ public class ItemFilter extends AbstractConduitConnector {
 	}
 
 	public ItemFilter(boolean useOreDict, boolean useMeta, boolean whiteList) {
-
 		this.setUseOreDict(useOreDict);
 		this.setUseMeta(useMeta);
 		this.setWhiteList(whiteList);
@@ -38,7 +39,6 @@ public class ItemFilter extends AbstractConduitConnector {
 
 	@Override
 	public boolean checkFilter(ItemStack item) {
-
 		if (item.isEmpty())
 			return false;
 
@@ -50,9 +50,9 @@ public class ItemFilter extends AbstractConduitConnector {
 				if (it.getItem() == item.getItem())
 					if (!this.useMeta)
 						return this.whiteList;
-					else if (it.getDamageValue() == item.getDamageValue())
-						if (it.getTag() == item.getTag())
-							return this.whiteList;
+					// "use meta": damage and components must match (old code compared damage + NBT)
+					else if (ItemStack.isSameItemSameComponents(it, item))
+						return this.whiteList;
 			}
 		}
 		return !this.whiteList;
@@ -66,10 +66,10 @@ public class ItemFilter extends AbstractConduitConnector {
 		for (int i = 0; i < 9; i++) {
 			final ItemStack slot = this.slots[i];
 
-			if (slot.sameItem(item) || (this.useOreDict && TransferHelper.oredictMatch(item, slot))) {
+			if ((!slot.isEmpty() && ItemStack.isSameItem(slot, item)) || (this.useOreDict && TransferHelper.oredictMatch(item, slot))) {
 				int count = 0;
 				for (final ItemStack stack : itemsOrg)
-					if (stack.sameItem(slot) || (this.useOreDict && TransferHelper.oredictMatch(stack, slot)))
+					if (ItemStack.isSameItem(stack, slot) || (this.useOreDict && TransferHelper.oredictMatch(stack, slot)))
 						count += stack.getCount();
 
 				if (slot.getCount() > count)
@@ -77,20 +77,16 @@ public class ItemFilter extends AbstractConduitConnector {
 				else
 					return 0;
 			}
-
 		}
 		return 0;
 	}
 
-	public void dropContents(BlockEntity conduit) {
-		final int	x			= conduit.getBlockPos().getX();
-		final int	y			= conduit.getBlockPos().getY();
-		final int	z			= conduit.getBlockPos().getZ();
-
-		boolean		isChanged	= false;
+	/** Drops the filter's ghost items at the block entity (they are real items in this mod). */
+	public void dropItems(BlockEntity conduit) {
+		boolean isChanged = false;
 		for (int i = 0; i < this.slots.length; i++)
 			if (!this.slots[i].isEmpty()) {
-				Containers.dropItemStack(conduit.getLevel(), x, y, z, this.slots[i]);
+				drop(conduit, this.slots[i]);
 				this.slots[i] = ItemStack.EMPTY;
 				isChanged = true;
 			}
@@ -132,27 +128,38 @@ public class ItemFilter extends AbstractConduitConnector {
 	}
 
 	@Override
-	public void readFromNBT(CompoundTag tagCompound) {
-		super.readFromNBT(tagCompound);
-		final ListTag tagList = tagCompound.getList("itemfilter", 10);
-		for (int i = 0; i < tagList.size(); i++) {
-			final CompoundTag	tag		= tagList.getCompound(i);
-			final byte			slot	= tag.getByte("Slot");
+	public void load(ValueInput in) {
+		super.load(in);
+		for (int i = 0; i < this.slots.length; i++)
+			this.slots[i] = ItemStack.EMPTY;
+		for (final ItemStackWithSlot s : in.listOrEmpty("itemfilter", ItemStackWithSlot.CODEC))
+			if (s.isValidInContainer(this.slots.length))
+				this.slots[s.slot()] = s.stack();
 
-			this.slots[slot] = ItemStack.read(tag);
-		}
+		this.useOreDict = in.getBooleanOr("useOreDict", false);
+		this.whiteList = in.getBooleanOr("whiteList", false);
+		this.useMeta = in.getBooleanOr("useMeta", false);
+		this.isKeepStock = in.getBooleanOr("keepStock", false);
+	}
 
-		this.useOreDict = tagCompound.getBoolean("useOreDict");
-		this.whiteList = tagCompound.getBoolean("whiteList");
-		this.useMeta = tagCompound.getBoolean("useMeta");
-		this.isKeepStock = tagCompound.getBoolean("keepStock");
+	@Override
+	public void save(ValueOutput out) {
+		super.save(out);
+		final ValueOutput.TypedOutputList<ItemStackWithSlot> list = out.list("itemfilter", ItemStackWithSlot.CODEC);
+		for (int i = 0; i < this.slots.length; i++)
+			if (!this.slots[i].isEmpty())
+				list.add(new ItemStackWithSlot(i, this.slots[i]));
 
+		out.putBoolean("useOreDict", this.useOreDict);
+		out.putBoolean("whiteList", this.whiteList);
+		out.putBoolean("useMeta", this.useMeta);
+		out.putBoolean("keepStock", this.isKeepStock);
 	}
 
 	@Override
 	public void setConnectionType(TileConduit conduit, int type) {
 		if ((type == 0 || type == 1) && this.getConnectionType(true) > 1)
-			this.dropContents(conduit);
+			this.dropItems(conduit);
 
 		if (type != TileConduit.CONNECTOR_INPUT)
 			if (this.dropUpgrades(conduit))
@@ -164,7 +171,7 @@ public class ItemFilter extends AbstractConduitConnector {
 	@Override
 	public void setForced(TileConduit conduit, boolean forced) {
 		if (this.getConnectionType(true) > 1 && !this.getForced())
-			this.dropContents(conduit);
+			this.dropItems(conduit);
 		if (this.getConnectionType(true) != TileConduit.CONNECTOR_INPUT || !this.getForced())
 			if (this.dropUpgrades(conduit))
 				conduit.setChanged();
@@ -205,27 +212,4 @@ public class ItemFilter extends AbstractConduitConnector {
 	public void setWhiteList(boolean whiteList) {
 		this.whiteList = whiteList;
 	}
-
-	@Override
-	public CompoundTag save(CompoundTag tag) {
-		tag = super.save(tag);
-		final ListTag list = new ListTag();
-		for (int i = 0; i < this.slots.length; i++) {
-			final CompoundTag	t		= new CompoundTag();
-			final ItemStack		stack	= this.slots[i];
-
-			t.putByte("Slot", (byte) i);
-			stack.write(t);
-			list.add(t);
-		}
-
-		tag.put("itemfilter", list);
-
-		tag.putBoolean("useOreDict", this.useOreDict);
-		tag.putBoolean("whiteList", this.whiteList);
-		tag.putBoolean("useMeta", this.useMeta);
-		tag.putBoolean("keepStock", this.isKeepStock);
-		return tag;
-	}
-
 }

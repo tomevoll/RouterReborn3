@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "iii",
+    "cbc",
+    "iii"
+  ],
+  "key": {
+    "i": "minecraft:iron_ingot",
+    "b": "minecraft:diamond_hoe",
+    "c": "routerreborn:coppercoil"
+  },
+  "result": {
+    "id": "routerreborn:harvester"
+  }
+}

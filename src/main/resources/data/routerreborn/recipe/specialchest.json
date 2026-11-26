@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "lll",
+    "lcl",
+    "lll"
+  ],
+  "key": {
+    "l": "minecraft:lapis_lazuli",
+    "c": "minecraft:chest"
+  },
+  "result": {
+    "id": "routerreborn:specialchest"
+  }
+}

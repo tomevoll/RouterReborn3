@@ -1,76 +1,70 @@
 package com.tomevoll.routerreborn.blocks;
 
+import java.util.ArrayList;
+import java.util.List;
+
+import org.jspecify.annotations.Nullable;
+
 import com.tomevoll.routerreborn.ModBlocks;
+import com.tomevoll.routerreborn.iface.ICammo;
+import com.tomevoll.routerreborn.tileentity.TileConduit;
 
-import java.util.HashMap;
-import java.util.Map;
-import java.util.Random;
-import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.color.block.BlockColor;
+import net.minecraft.client.color.block.BlockTintSource;
+import net.minecraft.client.renderer.block.BlockAndTintGetter;
 import net.minecraft.core.BlockPos;
-import net.minecraft.world.level.BlockAndTintGetter;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraftforge.client.event.RegisterColorHandlersEvent;
+import net.minecraftforge.client.model.data.ModelData;
+import net.minecraftforge.client.model.data.ModelDataManager;
 
-public class ColorHandler implements BlockColor {
-	public static final ColorHandler					INSTANCE	= new ColorHandler();
-	private static final Map<BlockState, BlockState>	map			= new HashMap<BlockState, BlockState>();
+/**
+ * Client only. Tints camouflaged conduits like their camouflage block (grass, leaves, ...): every tint layer of a conduit
+ * forwards to the same tint layer of the camouflage block. 26.x uses per-layer {@link BlockTintSource}s instead of
+ * BlockColor; the camouflage state is read from the conduit's model data (or the block entity as fallback) instead of the
+ * old state->state map that the baked model filled in.
+ */
+public final class ColorHandler {
+	/** Highest tint index (+1) forwarded to the camouflage block. Vanilla blocks use at most 2. */
+	private static final int TINT_LAYERS = 4;
 
-	/*
-	 * (non-Javadoc)
-	 * 
-	 * @see net.minecraft.client.color.block.BlockColor#colorMultiplier(net.minecraft.block.state.IBlockState, net.minecraft.world.IBlockAccess, net.minecraft.core.BlockPos, int)
-	 */
-	public static Random								rand		= new Random();
-
-	/**
-	 * Register block colors.
-	 */
-	public static void registerBlockColors() {
-		// DEBUG
-		System.out.println("Registering block color handler");
-
-		Minecraft.getInstance().getBlockColors().register(INSTANCE, ModBlocks.ITEM_CONDUIT_BLOCK, ModBlocks.ENERGY_CONDUIT_BLOCK);
+	private ColorHandler() {
 	}
 
-	@Override
-	public int getColor(BlockState state, BlockAndTintGetter worldIn, BlockPos pos, int tintIndex) {
-
-		final BlockState s = this.getState(state);
-		if (s.equals(state))
-			return 0xFFFFFFFF;
-
-		return Minecraft.getInstance().getBlockColors().getColor(s, worldIn, pos, tintIndex);
-		/*
-		 * 
-		 * BlockColor iblockcolor = this.colors.get(blockStateIn.getBlock().delegate); return iblockcolor == null ? -1 : iblockcolor.getColor(blockStateIn, lightReaderIn, blockPosIn, tintIndexIn);
-		 * 
-		 * int color = 0xFFFFFFFF;
-		 * 
-		 * if(map.containsKey(state)) return map.get(state);
-		 * 
-		 * 
-		 * return color;
-		 * 
-		 */
-
+	public static void registerBlockColors(RegisterColorHandlersEvent.Block event) {
+		final List<BlockTintSource> layers = new ArrayList<>(TINT_LAYERS);
+		for (int i = 0; i < TINT_LAYERS; i++)
+			layers.add(new CamoTint(i));
+		event.register(List.copyOf(layers), ModBlocks.ITEM_CONDUIT_BLOCK.get(), ModBlocks.ENERGY_CONDUIT_BLOCK.get(), ModBlocks.ROUTER_CONDUIT_BLOCK.get());
 	}
 
-	private BlockState getState(BlockState state) {
-		if (map.containsKey(state))
-			return map.get(state);
-		else
-			return state;
-
-	}
-
-	public void setColor(BlockState state, BlockState ostate) {
-		if (ostate == null) {
-			map.remove(state);
-			return;
+	static @Nullable BlockState camoAt(BlockAndTintGetter level, BlockPos pos) {
+		final ModelDataManager manager = level.getModelDataManager();
+		if (manager != null) {
+			final ModelData data = manager.getAt(pos);
+			if (data != null && data.has(TileConduit.BLOCKSTATE))
+				return data.get(TileConduit.BLOCKSTATE);
 		}
-		if (map.containsKey(state))
-			map.replace(state, ostate);
-		else
-			map.put(state, ostate);
+		final BlockEntity be = level.getBlockEntity(pos);
+		if (be instanceof final ICammo cammo && cammo.hasCammo())
+			return cammo.getCammo();
+		return null;
+	}
+
+	private record CamoTint(int layer) implements BlockTintSource {
+		@Override
+		public int color(BlockState state) {
+			return -1;
+		}
+
+		@Override
+		public int colorInWorld(BlockState state, BlockAndTintGetter level, BlockPos pos) {
+			final BlockState camo = camoAt(level, pos);
+			if (camo == null || camo.getBlock() == state.getBlock())
+				return -1;
+			final BlockTintSource source = Minecraft.getInstance().getBlockColors().getTintSource(camo, this.layer);
+			return source == null ? -1 : source.colorInWorld(camo, level, pos);
+		}
 	}
 }

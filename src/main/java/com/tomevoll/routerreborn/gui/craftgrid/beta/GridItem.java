@@ -1,13 +1,17 @@
 package com.tomevoll.routerreborn.gui.craftgrid.beta;
 
+import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.nbt.CompoundTag;
 
+/**
+ * One entry of the storage terminal: a single storage node (barrel) of the network with its contents. The stack can
+ * hold far more than a normal stack (barrel capacity), so its count is sent separately over the wire.
+ */
 public class GridItem {
 	int				inventoryIndex;
 	private boolean	isDirty		= true;
 
-	SLOT_TYPE		type		= SLOT_TYPE.TAB_INVENTORY;
+	SLOT_TYPE		type		= SLOT_TYPE.INVENTORY;
 	ItemStack		stack		= ItemStack.EMPTY;
 	ItemStack		lockedItem	= ItemStack.EMPTY;
 	int				maxStacks	= 1;
@@ -17,10 +21,10 @@ public class GridItem {
 		return maxStacks;
 	}
 
-	enum SLOT_TYPE {
+	public enum SLOT_TYPE {
 		INVENTORY(0), CRAFTING(1);
 
-		private int value;
+		private final int value;
 
 		SLOT_TYPE(int i) {
 			this.value = i;
@@ -30,105 +34,9 @@ public class GridItem {
 			return this.value;
 		}
 
-		static SLOT_TYPE fromRgb(int val) {
-			return SLOT_TYPE.values()[val];
+		static SLOT_TYPE fromInt(int val) {
+			return val >= 0 && val < values().length ? values()[val] : INVENTORY;
 		}
-
-	}
-
-	public ItemStack removeStack() {
-		ItemStack toRet = stack;
-		stack = ItemStack.EMPTY;
-		this.setChanged();
-		return toRet;
-	}
-
-	public ItemStack extractItem(int count) {
-		if (this.inventoryIndex == -1)
-			return ItemStack.EMPTY;
-
-		int			toExtract	= Math.min(count, this.stack.getCount());
-		ItemStack	toRet		= this.stack.split(toExtract);
-		this.setChanged();
-		return toRet;
-	}
-
-	public boolean checkStackSame(ItemStack stack) {
-		return ItemStack.tagMatches(stack, isLocked ? lockedItem : this.stack) && ItemStack.isSame(stack, isLocked ? lockedItem : this.stack);
-	}
-
-	public ItemStack insertItem(ItemStack stack) {
-
-		if (this.inventoryIndex == -1)
-			return stack;
-
-		if (this.stack.isEmpty() && !isLocked) {
-			this.stack = stack;
-			this.setChanged();
-			return ItemStack.EMPTY;
-		}
-		if (this.stack.isEmpty() && this.isLocked) {
-			if (checkStackSame(stack)) {
-				this.stack = stack;
-				this.setChanged();
-				return ItemStack.EMPTY;
-			}
-		}
-
-		if (!this.stack.isEmpty() && checkStackSame(stack)) {
-			int toGrow = Math.min((this.maxStacks * this.stack.getMaxStackSize()) - this.stack.getCount(), stack.getCount());
-			this.stack.grow(toGrow);
-			stack.shrink(toGrow);
-			return stack;
-		}
-		return stack;
-	}
-
-
-	public static  GridItem fromNBT(CompoundTag nbt)
-	{
-		SLOT_TYPE type = SLOT_TYPE.fromRgb(nbt.getInt("slot_type"));
-		int inventoryIndex = nbt.getInt("index");
-		int maxStacks = nbt.getInt("maxStacks");
-		ItemStack stack = ItemStack.read(nbt.getCompound("stack"));
-		int itemCount = nbt.getInt("itemCount");
-		stack.setCount(itemCount);
-		ItemStack lockedItem = ItemStack.read(nbt.getCompound("lockedItem"));
-		boolean isLocked = nbt.getBoolean("isLocked");
-		GridItem grid = new GridItem(type,inventoryIndex,maxStacks,isLocked,stack,lockedItem);
-		grid.updateFromNBT(nbt);
-		return grid;
-	}
-
-	public void updateFromNBT(CompoundTag nbt) {
-		type = SLOT_TYPE.fromRgb(nbt.getInt("slot_type"));
-		inventoryIndex = nbt.getInt("index");
-		maxStacks = nbt.getInt("maxStacks");
-		stack = ItemStack.read(nbt.getCompound("stack"));
-		int itemCount = nbt.getInt("itemCount");
-		stack.setCount(itemCount);
-		lockedItem = ItemStack.read(nbt.getCompound("lockedItem"));
-		isLocked = nbt.getBoolean("isLocked");
-	}
-
-	public CompoundTag save(CompoundTag nbt) {
-		nbt.putInt("slot_type", type.toInt());
-		nbt.putInt("index", inventoryIndex);
-		nbt.putInt("maxStacks", maxStacks);
-		ItemStack s = stack.copy();
-		nbt.putInt("itemCount", s.getCount());
-		s.setCount(1);
-		CompoundTag stackNbt = new CompoundTag();
-		stackNbt = s.write(stackNbt);
-
-		nbt.put("stack", stackNbt);
-
-		stackNbt = new CompoundTag();
-		stackNbt = lockedItem.write(stackNbt);
-		nbt.put("lockedItem", stackNbt);
-
-		nbt.putBoolean("isLocked",isLocked);
-		return nbt;
 	}
 
 	// visible "slot" should be able to keep a list of SpecialSlots to combine the items of same type
@@ -139,40 +47,110 @@ public class GridItem {
 		this.inventoryIndex = index;
 		this.maxStacks = maxStacks;
 		this.isLocked = locked;
-
 		this.lockedItem = lockedItem.copy();
-//			lockedItem.setCount(1);
-
 		this.stack = stack.copy();
 	}
 
-	public void setCarried(ItemStack stack) {
-		if (!this.stack.equals(stack, false))
-			this.setChanged();
-		this.stack = stack;
-
+	public ItemStack removeStack() {
+		final ItemStack toRet = stack;
+		stack = ItemStack.EMPTY;
+		this.markDirty();
+		return toRet;
 	}
 
-	private void setChanged() {
-		this.dirtyData = true;
+	public ItemStack extractItem(int count) {
+		if (this.inventoryIndex == -1)
+			return ItemStack.EMPTY;
+
+		final int toExtract = Math.min(count, this.stack.getCount());
+		final ItemStack toRet = this.stack.split(toExtract);
+		this.markDirty();
+		return toRet;
+	}
+
+	public boolean checkStackSame(ItemStack stack) {
+		return ItemStack.isSameItemSameComponents(stack, isLocked ? lockedItem : this.stack);
+	}
+
+	public ItemStack insertItem(ItemStack stack) {
+		if (this.inventoryIndex == -1)
+			return stack;
+
+		if (this.stack.isEmpty() && !isLocked) {
+			this.stack = stack;
+			this.markDirty();
+			return ItemStack.EMPTY;
+		}
+		if (this.stack.isEmpty() && this.isLocked) {
+			if (checkStackSame(stack)) {
+				this.stack = stack;
+				this.markDirty();
+				return ItemStack.EMPTY;
+			}
+		}
+
+		if (!this.stack.isEmpty() && checkStackSame(stack)) {
+			final int toGrow = Math.max(0, Math.min((this.maxStacks * this.stack.getMaxStackSize()) - this.stack.getCount(), stack.getCount()));
+			this.stack.grow(toGrow);
+			stack.shrink(toGrow);
+			return stack;
+		}
+		return stack;
+	}
+
+	/** Network form (replaces the old NBT form). The count is written as an int next to a count-1 stack. */
+	public static GridItem read(RegistryFriendlyByteBuf buf) {
+		final SLOT_TYPE type = SLOT_TYPE.fromInt(buf.readVarInt());
+		final int inventoryIndex = buf.readVarInt();
+		final int maxStacks = buf.readVarInt();
+		final int itemCount = buf.readVarInt();
+		final ItemStack stack = ItemStack.OPTIONAL_STREAM_CODEC.decode(buf);
+		final ItemStack lockedItem = ItemStack.OPTIONAL_STREAM_CODEC.decode(buf);
+		final boolean isLocked = buf.readBoolean();
+		final GridItem grid = new GridItem(type, inventoryIndex, maxStacks, isLocked, ItemStack.EMPTY, lockedItem);
+		grid.stack = itemCount > 0 ? stack.copyWithCount(itemCount) : ItemStack.EMPTY;
+		return grid;
+	}
+
+	public void write(RegistryFriendlyByteBuf buf) {
+		buf.writeVarInt(type.toInt());
+		buf.writeVarInt(inventoryIndex);
+		buf.writeVarInt(maxStacks);
+		buf.writeVarInt(stack.isEmpty() ? 0 : stack.getCount());
+		ItemStack.OPTIONAL_STREAM_CODEC.encode(buf, stack.isEmpty() ? ItemStack.EMPTY : stack.copyWithCount(1));
+		ItemStack.OPTIONAL_STREAM_CODEC.encode(buf, lockedItem.isEmpty() ? ItemStack.EMPTY : lockedItem.copyWithCount(1));
+		buf.writeBoolean(isLocked);
+	}
+
+	public void setItemStack(ItemStack stack) {
+		if (!ItemStack.matches(this.stack, stack))
+			this.markDirty();
+		this.stack = stack;
+	}
+
+	private void markDirty() {
+		this.isDirty = true;
 	}
 
 	public boolean isDirty() {
-		return this.dirtyData;
+		return this.isDirty;
 	}
 
 	public void clearDirty() {
-		this.dirtyData = false;
+		this.isDirty = false;
 	}
 
-	public ItemStack getItem() {
+	public ItemStack getStack() {
 		return this.stack;
 	}
 
 	public int getInventoryIndex() {
 		return this.inventoryIndex;
 	}
-	public void setInventoryIndex(int val) {this.inventoryIndex = val;}
+
+	public void setInventoryIndex(int val) {
+		this.inventoryIndex = val;
+	}
 
 	public void setMaxStacks(int maxSize) {
 		this.maxStacks = maxSize;
@@ -185,5 +163,9 @@ public class GridItem {
 		return this.stack.isEmpty();
 	}
 
-
+	/** True if anything the client shows differs (used by the server to decide which entries to resend). */
+	boolean differsFrom(GridItem o) {
+		return maxStacks != o.maxStacks || isLocked != o.isLocked || inventoryIndex != o.inventoryIndex
+				|| !ItemStack.matches(stack, o.stack) || !ItemStack.matches(lockedItem, o.lockedItem);
+	}
 }

@@ -1,34 +1,36 @@
 package com.tomevoll.routerreborn.items;
 
-import com.tomevoll.routerreborn.iface.ICammo;
+import org.jspecify.annotations.Nullable;
 
-import net.minecraft.world.level.block.Block;
-import net.minecraft.world.level.block.state.BlockState;
+import com.tomevoll.routerreborn.iface.ICammo;
+import com.tomevoll.routerreborn.tileentity.TileConduit;
+import com.tomevoll.routerreborn.util.ItemNbt;
+
+import net.minecraft.core.BlockPos;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.context.UseOnContext;
-import net.minecraft.nbt.CompoundTag;
-import net.minecraft.world.level.block.entity.BlockEntity;
-import net.minecraft.world.InteractionResultHolder;
-import net.minecraft.world.InteractionResult;
-import net.minecraft.world.InteractionHand;
-import net.minecraft.resources.ResourceLocation;
-import net.minecraft.core.BlockPos;
-import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.level.ClipContext;
-import net.minecraft.world.phys.HitResult;
-import net.minecraft.network.chat.TextComponent;
-import net.minecraft.world.level.LevelReader;
 import net.minecraft.world.level.Level;
-import net.minecraftforge.common.capabilities.ICapabilityProvider;
-import net.minecraftforge.registries.ForgeRegistries;
+import net.minecraft.world.level.LevelReader;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.HitResult;
 
+/**
+ * Camouflage tool: sneak-use on a normal block stores it; use on a camouflageable block entity ({@link ICammo})
+ * toggles the stored camouflage on it.
+ */
 public class ItemCammo extends Item {
 
 	public ItemCammo(Properties properties) {
 		super(properties);
-
 	}
 
 	@Override
@@ -36,84 +38,56 @@ public class ItemCammo extends Item {
 		return false;
 	}
 
-	private BlockState getCammostate(ItemStack stack) {
-		String blockname = null;
-
-		if (stack.getTag() != null && stack.getTag().contains("cammoblock"))
-			blockname = stack.getTag().getString("cammoblock");
-
-		if (blockname != null) {
-			final Block bl = ForgeRegistries.BLOCKS.getValue(new ResourceLocation(blockname));
-			if (bl != null)
-				return bl.defaultBlockState();
-		}
-
-		return null;
+	private static @Nullable BlockState getCammostate(ItemStack stack) {
+		final CompoundTag tag = ItemNbt.get(stack);
+		return tag == null ? null : TileConduit.blockFromId(tag.getStringOr("cammoblock", ""));
 	}
 
-	private int getColor(ItemStack stack) {
-		if (stack.getTag() != null && stack.getTag().contains("colorvalue")) {
+	private static int getColor(ItemStack stack) {
+		final CompoundTag tag = ItemNbt.get(stack);
+		return tag == null ? -1 : tag.getIntOr("colorvalue", -1);
+	}
 
-			final int id = stack.getTag().getInt("colorvalue");
-			return id;
+	private static void setCammostate(ItemStack stack, BlockState block, int colorvalue) {
+		final CompoundTag tag = new CompoundTag();
+		tag.putString("cammoblock", TileConduit.idOf(block));
+		tag.putInt("colorvalue", colorvalue);
+		ItemNbt.set(stack, tag);
+	}
+
+	@Override
+	public InteractionResult use(Level level, Player player, InteractionHand hand) {
+		final ItemStack itemstack = player.getItemInHand(hand);
+		if (level.isClientSide())
+			return InteractionResult.SUCCESS;
+
+		final BlockHitResult hit = getPlayerPOVHitResult(level, player, ClipContext.Fluid.ANY);
+		if (hit.getType() != HitResult.Type.BLOCK)
+			return InteractionResult.PASS;
+
+		final BlockPos pos = hit.getBlockPos();
+		final BlockState block = level.getBlockState(pos);
+
+		if (block.hasBlockEntity()) {
+			final BlockEntity tile = level.getBlockEntity(pos);
+			if (!(tile instanceof ICammo cammo))
+				return InteractionResult.PASS;
+			cammo.setCammo(getCammostate(itemstack), getColor(itemstack));
+		} else if (player.isShiftKeyDown()) {
+			// load block into cammo item
+			setCammostate(itemstack, block, block.getMapColor(level, pos).col);
+			player.sendSystemMessage(Component.literal("Loaded Block."));
 		} else
-			return -1;
+			return InteractionResult.PASS;
 
-	}
-
-	@Override
-	public ICapabilityProvider initCapabilities(ItemStack stack, CompoundTag nbt) {
-		return super.initCapabilities(stack, nbt);
-	}
-
-	@Override
-	public InteractionResultHolder<ItemStack> use(Level worldIn, Player playerIn, InteractionHand handIn) {
-		final ItemStack itemstack = playerIn.getItemInHand(handIn);
-		if (!worldIn.isClientSide) {
-
-			final BlockHitResult raytraceresult = getPlayerPOVHitResult(worldIn, playerIn, ClipContext.FluidMode.ANY);
-			if (raytraceresult.getType() == HitResult.Type.MISS)
-				return InteractionResultHolder.pass(itemstack);
-
-			if (raytraceresult.getType() == HitResult.Type.BLOCK) {
-				final BlockState block = worldIn.getBlockState(new BlockPos(raytraceresult.getPos()));
-
-				if (block.hasTileEntity()) {
-					final BlockEntity tile = worldIn.getBlockEntity(new BlockPos(raytraceresult.getPos()));
-					if (tile instanceof ICammo) {
-						final ICammo cammo = (ICammo) tile;
-						cammo.setCammo(this.getCammostate(itemstack), this.getColor(itemstack));
-					} else
-						return InteractionResultHolder.pass(itemstack);
-
-				} else // load block into cammo item
-				if (playerIn.isShiftKeyDown()) {
-					this.setCammostate(itemstack, block, block.getMaterial().getColor().colorValue);
-					playerIn.displayClientMessage(new TextComponent("Loaded Block."), false);
-				} else
-					return InteractionResultHolder.pass(itemstack);
-
-			} else
-				return InteractionResultHolder.pass(itemstack);
-		}
-		return InteractionResultHolder.success(itemstack);
+		return InteractionResult.SUCCESS;
 	}
 
 	@Override
 	public InteractionResult useOn(UseOnContext context) {
-
-		return this.use(context.getLevel(), context.getPlayer(), context.getHand()).getType();
-		// return InteractionResult.PASS;
+		final Player player = context.getPlayer();
+		if (player == null)
+			return InteractionResult.PASS;
+		return this.use(context.getLevel(), player, context.getHand());
 	}
-
-	private void setCammostate(ItemStack itemstack, BlockState block, int colorvalue) {
-		final CompoundTag	tag	= new CompoundTag();
-
-		final String		res	= block.getBlock().getRegistryName().getNamespace() + ":" + block.getBlock().getRegistryName().getPath();
-
-		tag.putString("cammoblock", res);
-		tag.putInt("colorvalue", colorvalue);
-		itemstack.setTag(tag);
-	}
-
 }

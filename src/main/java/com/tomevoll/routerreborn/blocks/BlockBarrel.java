@@ -1,55 +1,70 @@
 package com.tomevoll.routerreborn.blocks;
 
+import java.util.List;
+
+import org.jspecify.annotations.Nullable;
+
 import com.tomevoll.routerreborn.blocks.property.Tier;
 import com.tomevoll.routerreborn.iface.IStorageNode;
 import com.tomevoll.routerreborn.items.ItemWrench;
 import com.tomevoll.routerreborn.tileentity.TileEntityBarrel;
 
-import java.util.List;
-import net.minecraft.world.level.block.Block;
-import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.block.Blocks;
-import net.minecraft.world.entity.player.Player;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.world.Containers;
-import net.minecraft.world.item.context.BlockPlaceContext;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.level.storage.loot.LootContext.Builder;
-import net.minecraft.nbt.CompoundTag;
-import net.minecraft.world.level.block.state.properties.DirectionProperty;
+import net.minecraft.world.item.context.BlockPlaceContext;
+import net.minecraft.world.level.BlockGetter;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.EntityBlock;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.entity.BlockEntityTicker;
+import net.minecraft.world.level.block.entity.BlockEntityType;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
-import net.minecraft.world.level.block.entity.BlockEntity;
-import net.minecraft.world.InteractionResult;
-import net.minecraft.world.InteractionHand;
-import net.minecraft.core.NonNullList;
-import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.block.state.properties.EnumProperty;
+import net.minecraft.world.level.redstone.Orientation;
+import net.minecraft.world.level.storage.loot.LootParams;
+import net.minecraft.world.level.storage.loot.parameters.LootContextParams;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.VoxelShape;
-import net.minecraft.world.level.BlockGetter;
-import net.minecraft.world.level.Level;
 
-public class BlockBarrel extends Block {
+public class BlockBarrel extends Block implements EntityBlock {
 
-	protected static final VoxelShape		CORE_AABB	= Block.box(15.8D, 15.8D, 15.8D, 0.2D, 0.2D, 0.2D);
-	public static final DirectionProperty	FACING		= BlockStateProperties.HORIZONTAL_FACING;
-	public static final Tier				TIER		= new Tier("tier");
+	protected static final VoxelShape			CORE_AABB	= Block.box(0.2D, 0.2D, 0.2D, 15.8D, 15.8D, 15.8D);
+	public static final EnumProperty<Direction>	FACING		= BlockStateProperties.HORIZONTAL_FACING;
+	public static final Tier					TIER		= new Tier("tier");
 
-	private static boolean never(BlockState state, BlockGetter reader, BlockPos pos) {
-		return true;
+	private final int							tier;
+
+	public BlockBarrel(int tier, Properties properties) {
+		super(properties);
+		this.tier = tier;
+		this.registerDefaultState(this.stateDefinition.any().setValue(FACING, Direction.NORTH).setValue(TIER, this.tier));
 	}
 
-	private int tier = 1;
-
-	public BlockBarrel(int i, Properties properties) {
-		super(properties.notSolid().isViewBlocking(BlockBarrel::never).isRedstoneConductor(BlockBarrel::never));
-		this.tier = i;
-		this.registerDefaultState(this.defaultBlockState().setValue(TIER, this.tier));
+	public int getTier() {
+		return this.tier;
 	}
 
 	@Override
-	public BlockEntity createTileEntity(BlockState state, BlockGetter world) {
-		return new TileEntityBarrel(this.tier);
+	public @Nullable BlockEntity newBlockEntity(BlockPos pos, BlockState state) {
+		return new TileEntityBarrel(pos, state);
+	}
+
+	@Override
+	public <T extends BlockEntity> @Nullable BlockEntityTicker<T> getTicker(Level level, BlockState state, BlockEntityType<T> type) {
+		return (lvl, pos, st, be) -> {
+			if (be instanceof TileEntityBarrel b)
+				b.tick();
+		};
 	}
 
 	@Override
@@ -57,179 +72,135 @@ public class BlockBarrel extends Block {
 		builder.add(FACING, TIER);
 	}
 
-	@SuppressWarnings("deprecation")
 	@Override
-	public List<ItemStack> getDrops(BlockState state, Builder builder) {
-		return super.getDrops(state, builder);
+	protected int getLightDampening(BlockState state) {
+		return 0;
 	}
 
 	@Override
-	public int getLightBlock(BlockState state, BlockGetter worldIn, BlockPos pos) {
-		return 0; // worldIn.getMaxLightLevel();
-	}
-
-	@Override
-	public VoxelShape getShape(BlockState state, BlockGetter worldIn, BlockPos pos, CollisionContext context) {
+	protected VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
 		return CORE_AABB;
 	}
 
 	@Override
-	public BlockState getStateForPlacement(BlockPlaceContext context) {
+	protected boolean useShapeForLightOcclusion(BlockState state) {
+		return true;
+	}
 
+	@Override
+	public BlockState getStateForPlacement(BlockPlaceContext context) {
 		return this.defaultBlockState().setValue(FACING, context.getHorizontalDirection().getOpposite()).setValue(TIER, this.tier);
 	}
 
 	@Override
-	public boolean hasTileEntity(BlockState state) {
-		return true;
+	protected void neighborChanged(BlockState state, Level level, BlockPos pos, Block block, @Nullable Orientation orientation, boolean movedByPiston) {
+		super.neighborChanged(state, level, pos, block, orientation, movedByPiston);
+		if (level.getBlockEntity(pos) instanceof IStorageNode node)
+			for (final Direction d : Direction.values()) {
+				final BlockPos n = pos.relative(d);
+				node.TileNeighborChanged(n, level.getBlockEntity(n));
+			}
+	}
+
+	// ---- interaction -----------------------------------------------------------------------------------------
+
+	@Override
+	protected InteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos, Player player, InteractionHand hand, BlockHitResult hit) {
+		return this.activate(state, level, pos, player, hand);
 	}
 
 	@Override
-	public boolean useShapeForLightOcclusion(BlockState state) {
-		return true;
+	protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
+		return this.activate(state, level, pos, player, InteractionHand.MAIN_HAND);
 	}
 
-	// blockstate changed, like a new block or removed block, or a state like a cable connection
-	@Override
-	public void neighborChanged(BlockState state, Level worldIn, BlockPos pos, Block blockIn, BlockPos fromPos, boolean isMoving) {
-
-		final BlockEntity	changed	= worldIn.getBlockEntity(fromPos);
-		final BlockEntity	myTile	= worldIn.getBlockEntity(pos);
-		if (myTile instanceof IStorageNode)
-			((IStorageNode) myTile).TileNeighborChanged(fromPos, changed);
+	private static boolean isBarrelItem(ItemStack stack) {
+		return Block.byItem(stack.getItem()) instanceof BlockBarrel;
 	}
 
-	@SuppressWarnings("deprecation")
-	@Override
-	public InteractionResult use(BlockState state, Level worldIn, BlockPos pos, Player player, InteractionHand handIn, BlockHitResult hit) {
+	/**
+	 * Right click logic (also called by {@link com.tomevoll.routerreborn.items.BarrelBlockItem} for the sneak-upgrade).
+	 * Returns CONSUME when the barrel was upgraded with the held barrel item. World changes happen server side only.
+	 */
+	public InteractionResult activate(BlockState state, Level level, BlockPos pos, Player player, InteractionHand hand) {
+		final ItemStack held = player.getItemInHand(hand);
+		final boolean sneaking = player.isShiftKeyDown();
 
-		if (player.isShiftKeyDown() && !player.getItemInHand(handIn).isEmpty() && !(player.getItemInHand(handIn).getItem() instanceof ItemWrench) && !(getBlockFromItem(player.getItemInHand(handIn).getItem()) instanceof BlockBarrel))
-			return super.use(state, worldIn, pos, player, handIn, hit);
+		if (sneaking && !held.isEmpty() && !(held.getItem() instanceof ItemWrench) && !isBarrelItem(held))
+			return InteractionResult.PASS;
 
-		if (!player.isShiftKeyDown() && (player.getItemInHand(handIn).getItem() instanceof ItemWrench) && (player.getName().getString().equalsIgnoreCase("tomevoll") || player.getName().getString().equalsIgnoreCase("dev"))) {
-			final int				tier	= state.get(TIER);
-			final TileEntityBarrel	tile	= (TileEntityBarrel) worldIn.getBlockEntity(pos);
-			tile.itemCount = tier == 1 ? 64 * tile.slot.getMaxStackSize() : tier == 2 ? 1024 * tile.slot.getMaxStackSize() : 4096 * tile.slot.getMaxStackSize();
-			tile.setChanged();
+		if (!(level.getBlockEntity(pos) instanceof TileEntityBarrel tile))
+			return InteractionResult.PASS;
+
+		// debug fill, kept from the original
+		if (!sneaking && held.getItem() instanceof ItemWrench
+				&& (player.getName().getString().equalsIgnoreCase("tomevoll") || player.getName().getString().equalsIgnoreCase("dev"))) {
+			if (!level.isClientSide()) {
+				final int max = tile.slot.getMaxStackSize();
+				tile.itemCount = state.getValue(TIER) == 1 ? 64 * max : state.getValue(TIER) == 2 ? 1024 * max : 4096 * max;
+				tile.setChanged();
+			}
 			return InteractionResult.FAIL;
 		}
 
-		// if(worldIn.isClientSide)
-		// {
-
-		if (player.isShiftKeyDown() && (getBlockFromItem(player.getItemInHand(handIn).getItem()) instanceof BlockBarrel)) {
-			if (player.getItemInHand(handIn).getTagElement("BlockEntityTag") != null)
-				return InteractionResult.FAIL;
-
-			final int	tier		= state.get(TIER);
-			final Block	itemState	= byItem(player.getItemInHand(handIn).getItem()).getBlock();
-			final int	newTier		= itemState.defaultBlockState().get(TIER);
-
-			if (newTier <= tier)
-				return InteractionResult.FAIL;
+		if (sneaking && held.isEmpty()) {
+			if (!level.isClientSide())
+				tile.lockUnlock(player, hand);
+			return InteractionResult.SUCCESS;
 		}
 
-		// return InteractionResult.SUCCESS;
+		if (sneaking && held.getItem() instanceof ItemWrench) {
+			if (!level.isClientSide()) {
+				Containers.dropItemStack(level, pos.getX(), pos.getY(), pos.getZ(), tile.createDropStack());
+				level.setBlock(pos, Blocks.AIR.defaultBlockState(), 3);
+			}
+			return InteractionResult.SUCCESS;
+		}
 
-		// }
-
-		BlockEntity tile = worldIn.getBlockEntity(pos);
-		if (tile instanceof TileEntityBarrel)
-			if (player.isShiftKeyDown() && player.getItemInHand(handIn).isEmpty())
-				((TileEntityBarrel) tile).lockUnlock(player, handIn);
-			else if (player.isShiftKeyDown() && player.getItemInHand(handIn).getItem() instanceof ItemWrench) {
-				final ItemStack	toDrop	= new ItemStack(this);
-				CompoundTag		tag		= new CompoundTag();
-				tag = tile.write(tag);
-
-				if (((TileEntityBarrel) tile).locked || ((TileEntityBarrel) tile).itemCount > 0) {
-					toDrop.setTag(new CompoundTag());
-					toDrop.addTagElement("BlockEntityTag", tag);
+		if (sneaking && isBarrelItem(held)) {
+			final int curTier = state.getValue(TIER);
+			final Block newBlock = Block.byItem(held.getItem());
+			final int newTier = newBlock.defaultBlockState().getValue(TIER);
+			if (held.getCount() > 1 || held.has(net.minecraft.core.component.DataComponents.BLOCK_ENTITY_DATA) || newTier <= curTier)
+				return InteractionResult.FAIL;
+			if (!level.isClientSide()) {
+				final ItemStack slot = tile.slot;
+				final int count = tile.itemCount;
+				final boolean locked = tile.locked;
+				final BlockState newState = newBlock.defaultBlockState().setValue(TIER, newTier).setValue(FACING, state.getValue(FACING));
+				level.setBlock(pos, newState, 3);
+				if (level.getBlockEntity(pos) instanceof TileEntityBarrel nt) {
+					nt.tier = newTier;
+					nt.copyContentsFrom(slot, count, locked);
 				}
-				final NonNullList<ItemStack> lst = NonNullList.create();
-				lst.add(toDrop);
-				Containers.dropContents(worldIn, pos, lst);
-				worldIn.setBlock(pos, Blocks.AIR.defaultBlockState(), 3);
+			}
+			return InteractionResult.CONSUME;
+		}
 
-			} else if (player.isShiftKeyDown() && (getBlockFromItem(player.getItemInHand(handIn).getItem()) instanceof BlockBarrel)) {
-				if (player.getItemInHand(handIn).getCount() > 1)
-					return InteractionResult.FAIL;
-
-				final int	tier		= state.get(TIER);
-				final Block	itemState	= byItem(player.getItemInHand(handIn).getItem()).getBlock();
-				final int	newTier		= itemState.defaultBlockState().get(TIER);
-
-				if (player.getItemInHand(handIn).getTagElement("BlockEntityTag") != null)
-					return InteractionResult.FAIL;
-
-				if (newTier <= tier)
-					return InteractionResult.FAIL;
-
-				if (newTier > tier) {
-					((TileEntityBarrel) tile).tier = newTier;
-					CompoundTag tag = new CompoundTag();
-					tag = ((TileEntityBarrel) tile).write(tag);
-
-					final BlockState newState = itemState.defaultBlockState().setValue(TIER, newTier).setValue(FACING, state.get(FACING));
-
-					worldIn.setBlock(pos, newState, 3);
-					tile = worldIn.getBlockEntity(pos);
-					tile.read(newState, tag);
-					return InteractionResult.CONSUME;
-				} else
-					((TileEntityBarrel) tile).blockActivated(player, handIn);
-
-			} else
-				((TileEntityBarrel) tile).blockActivated(player, handIn);
-
+		if (!level.isClientSide())
+			tile.blockActivated(player, hand);
 		return InteractionResult.SUCCESS;
 	}
 
 	@Override
-	public void attack(BlockState state, Level worldIn, BlockPos pos, Player player) {
-		if (worldIn.isClientSide)
-			return;
-		final BlockEntity tile = worldIn.getBlockEntity(pos);
-		if (tile instanceof TileEntityBarrel)
-			((TileEntityBarrel) tile).blockClicked(player);
-
+	protected void attack(BlockState state, Level level, BlockPos pos, Player player) {
+		if (!level.isClientSide() && level.getBlockEntity(pos) instanceof TileEntityBarrel tile)
+			tile.blockClicked(player);
 	}
+
+	// ---- drops: the barrel keeps its contents ------------------------------------------------------------------
 
 	@Override
-	public void playerWillDestroy(Level worldIn, BlockPos pos, BlockState state, Player player) {
-
-		if (!worldIn.isClientSide) {
-			final ItemStack					toDrop	= new ItemStack(this);
-			final NonNullList<ItemStack>	lst		= NonNullList.create();
-			final TileEntityBarrel			t		= (TileEntityBarrel) worldIn.getBlockEntity(pos);
-
-			if (t.locked || t.itemCount > 0) {
-				CompoundTag tag = new CompoundTag();
-				tag = t.write(tag);
-
-				toDrop.setTag(new CompoundTag());
-				toDrop.addTagElement("BlockEntityTag", tag);
-			}
-
-			lst.add(toDrop);
-			Containers.dropContents(worldIn, pos, lst);
-			worldIn.setBlock(pos, Blocks.AIR.defaultBlockState(), 3);
-
-			// lst.add(toDrop);
-			// Containers.dropContents(worldIn, pos, lst);
-			// worldIn.setBlock(pos, Blocks.AIR.defaultBlockState(), 3);
-		}
-		super.playerWillDestroy(worldIn, pos, state, player);
+	protected List<ItemStack> getDrops(BlockState state, LootParams.Builder builder) {
+		final BlockEntity be = builder.getOptionalParameter(LootContextParams.BLOCK_ENTITY);
+		return List.of(be instanceof TileEntityBarrel tile ? tile.createDropStack() : new ItemStack(this));
 	}
 
-	@SuppressWarnings("deprecation")
+	/** Creative mode has no drops; like shulker boxes, drop a filled/locked barrel anyway (the old mod always did). */
 	@Override
-	public void onRemove(BlockState state, Level worldIn, BlockPos pos, BlockState newState, boolean isMoving) {
-
-		if ((state.getBlock().equals(newState.getBlock())))
-			return;
-
-		super.onRemove(state, worldIn, pos, newState, isMoving);
+	public BlockState playerWillDestroy(Level level, BlockPos pos, BlockState state, Player player) {
+		if (!level.isClientSide() && player.isCreative() && level.getBlockEntity(pos) instanceof TileEntityBarrel tile && (tile.locked || tile.itemCount > 0))
+			Containers.dropItemStack(level, pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5, tile.createDropStack());
+		return super.playerWillDestroy(level, pos, state, player);
 	}
-
 }

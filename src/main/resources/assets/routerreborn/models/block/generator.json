@@ -2,13 +2,13 @@
   "__createdwith": "opl's Model Creator",
   "ambientocclusion": true,
   "textures": {
-    "top": "routerreborn:blocks/furnace/top",
-    "bottom": "routerreborn:blocks/furnace/bottom",
-    "bottom_side": "routerreborn:blocks/furnace/bottom_side",
-    "top_side": "routerreborn:blocks/furnace/top_side",
-    "lamp": "routerreborn:blocks/furnace/lampoff",
-    "fireplace": "routerreborn:blocks/furnace/fireplace",
-    "particle": "routerreborn:blocks/furnace/top"
+    "top": "routerreborn:block/furnace/top",
+    "bottom": "routerreborn:block/furnace/bottom",
+    "bottom_side": "routerreborn:block/furnace/bottom_side",
+    "top_side": "routerreborn:block/furnace/top_side",
+    "lamp": "routerreborn:block/furnace/lampoff",
+    "fireplace": "routerreborn:block/furnace/fireplace",
+    "particle": "routerreborn:block/furnace/top"
   },
   "elements": [
     {

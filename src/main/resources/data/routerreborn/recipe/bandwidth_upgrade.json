@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "iBi",
+    "BDB",
+    "iBi"
+  ],
+  "key": {
+    "i": "minecraft:iron_ingot",
+    "B": "minecraft:blaze_powder",
+    "D": "minecraft:diamond"
+  },
+  "result": {
+    "id": "routerreborn:bandwidth"
+  }
+}

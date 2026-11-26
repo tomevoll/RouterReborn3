@@ -1,23 +1,26 @@
 package com.tomevoll.routerreborn.tileentity;
 
+import org.jspecify.annotations.Nullable;
+
 import com.tomevoll.routerreborn.ModBlocks;
 
-import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.state.BlockState;
 
+/** Block entity of a wall-lamp light block; tells its lamp when it is removed or a neighbour changes. */
 public class TileEntityLightHor extends BlockEntity {
-	TileEntityWallLamp owner = null;
+	private @Nullable TileEntityWallLamp owner = null;
 
-	public TileEntityLightHor() {
-		super(ModBlocks.TILE_LIGHT_HOR);
+	public TileEntityLightHor(BlockPos pos, BlockState state) {
+		super(ModBlocks.TILE_LIGHT_HOR.get(), pos, state);
 	}
 
 	@Override
-	public void remove() {
-
+	public void preRemoveSideEffects(BlockPos pos, BlockState state) {
+		super.preRemoveSideEffects(pos, state);
 		if (this.owner != null)
 			this.owner.removeLight(this.worldPosition);
-		super.remove();
 	}
 
 	public void setOwner(TileEntityWallLamp tile) {
@@ -25,7 +28,7 @@ public class TileEntityLightHor extends BlockEntity {
 		this.setChanged();
 	}
 
-	public void TileNeighborChanged(BlockPos fromPos, BlockEntity changed) {
+	public void TileNeighborChanged(BlockPos fromPos, @Nullable BlockEntity changed) {
 		if (this.owner != null)
 			this.owner.addLights();
 	}

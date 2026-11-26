@@ -6,6 +6,6 @@
     32
   ],
   "textures": {
-    "lamp": "routerreborn:blocks/furnace/lampon"
+    "lamp": "routerreborn:block/furnace/lampon"
   }
 }

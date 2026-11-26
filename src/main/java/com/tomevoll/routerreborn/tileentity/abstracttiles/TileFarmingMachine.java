@@ -3,222 +3,246 @@ package com.tomevoll.routerreborn.tileentity.abstracttiles;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Stack;
-import java.util.UUID;
 
-import javax.annotation.Nonnull;
+import org.jspecify.annotations.Nullable;
 
-import com.mojang.authlib.GameProfile;
-import com.tomevoll.routerreborn.Config;
-import com.tomevoll.routerreborn.gui.block.container.GuiContainerBase;
 import com.tomevoll.routerreborn.gui.block.modules.IGuiRedstoneTile;
-import com.tomevoll.routerreborn.gui.block.modules.ModuleRangeClient;
-import com.tomevoll.routerreborn.gui.block.modules.ModuleRangeServer;
-import com.tomevoll.routerreborn.gui.block.modules.ModuleRedstoneClient;
-import com.tomevoll.routerreborn.gui.block.modules.ModuleRedstoneServer;
+import com.tomevoll.routerreborn.gui.block.modules.ModuleRange;
+import com.tomevoll.routerreborn.gui.block.modules.ModuleRedstone;
+import com.tomevoll.routerreborn.gui.framework.GuiModule;
+import com.tomevoll.routerreborn.tileentity.TickableTile;
 import com.tomevoll.routerreborn.util.EnergyStorageEX;
 
-import net.minecraft.world.level.block.Block;
-import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.block.Blocks;
-import net.minecraft.world.level.block.BushBlock;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.NonNullList;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.ContainerHelper;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.WorldlyContainer;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.WorldlyContainer;
-import net.minecraft.world.ContainerHelper;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.item.Items;
-import net.minecraft.world.level.storage.loot.LootContext;
-import net.minecraft.world.level.storage.loot.parameters.LootContextParams;
-import net.minecraft.nbt.CompoundTag;
-import com.tomevoll.routerreborn.tileentity.TickableTile;
+import net.minecraft.world.item.context.UseOnContext;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.VegetationBlock;
 import net.minecraft.world.level.block.entity.BlockEntityType;
-import net.minecraft.world.InteractionResult;
-import net.minecraft.core.Direction;
-import net.minecraft.world.InteractionHand;
-import net.minecraft.core.NonNullList;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.storage.ValueInput;
+import net.minecraft.world.level.storage.ValueOutput;
 import net.minecraft.world.phys.AABB;
-import net.minecraft.core.BlockPos;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
-import net.minecraft.core.Vec3i;
-import net.minecraft.world.level.Level;
-import net.minecraft.server.level.ServerLevel;
 import net.minecraftforge.common.IPlantable;
 import net.minecraftforge.common.capabilities.Capability;
-import net.minecraftforge.common.util.FakePlayer;
+import net.minecraftforge.common.capabilities.ForgeCapabilities;
 import net.minecraftforge.common.util.LazyOptional;
-import net.minecraftforge.energy.CapabilityEnergy;
 import net.minecraftforge.energy.IEnergyStorage;
-import net.minecraftforge.items.CapabilityItemHandler;
 import net.minecraftforge.items.IItemHandler;
 import net.minecraftforge.items.ItemHandlerHelper;
 import net.minecraftforge.items.wrapper.SidedInvWrapper;
 
+/**
+ * Base of the tree farm and harvester: scans its range, harvests (breaks + collects drops), replants from the sapling
+ * slots and picks up item entities. Runs on Forge energy and a redstone mode.
+ * <p>
+ * Forge 26.3 has no FakePlayer/FakePlayerFactory anymore: blocks are broken directly and items are used through a
+ * player-less {@link UseOnContext} (see {@link #useItemOn}).
+ */
 public abstract class TileFarmingMachine extends AbstractGuiTile implements TickableTile, WorldlyContainer, IGuiRedstoneTile {
-	protected static final int							DEFAULT_COOLDOWN	= 60;
-	public static FakePlayer							fakePlayer			= null;
-	int													coolDown			= DEFAULT_COOLDOWN;
-	protected LazyOptional<? extends IEnergyStorage>	energyStorage;
-	public Stack<BlockPos>								harvestingList		= new Stack<>();
-	protected NonNullList<ItemStack>					inventory;
-	protected LazyOptional<? extends IItemHandler>		itemHandler			= SidedInvWrapper.create(this, Direction.values())[0];
-	protected ItemStack									overflow			= ItemStack.EMPTY;
-	protected Iterator<BlockPos>						plantingList;
-	protected boolean									redOK				= false;
-	protected int										redstoneMode		= 1;
-	protected final int									RF_HARVEST;																	// = Config.TREEFARM.RFHarvest.get();
-	protected final int									RF_PLANTING;
-	protected final int									RF_SCAN;																	// = Config.TREEFARM.RFScan.get();
-	protected EnergyStorageEX							rfStorage;
-	protected int										sap_end;
-	protected int										sap_start;
-	private long										harvestTickRate		= 3;
+	protected static final int						DEFAULT_COOLDOWN	= 60;
+	int												coolDown			= DEFAULT_COOLDOWN;
+	protected final EnergyStorageEX					rfStorage			= new EnergyStorageEX(20000, 20000, 0);
+	protected final LazyOptional<IEnergyStorage>	energyStorage		= LazyOptional.of(() -> this.rfStorage);
+	public Stack<BlockPos>							harvestingList		= new Stack<>();
+	protected final NonNullList<ItemStack>			inventory;
+	/** Internal access to the inventory with the same insert rules the capability uses. */
+	protected final IItemHandler					internalHandler;
+	protected final LazyOptional<IItemHandler>		itemHandler;
+	protected ItemStack								overflow			= ItemStack.EMPTY;
+	protected @Nullable Iterator<BlockPos>			plantingList;
+	protected boolean								redOK				= false;
+	protected int									redstoneMode		= 1;
+	protected final int								RF_HARVEST;
+	protected final int								RF_PLANTING;
+	protected final int								RF_SCAN;
+	protected final int								sap_end;
+	protected final int								sap_start;
+	private long									harvestTickRate		= 3;
 
-	public TileFarmingMachine(BlockEntityType<?> tileEntityTypeIn, int rfPlanting, int rfHarvest, int rfScan, int invSize, int sapSLotFrom, int sapSlotTo) {
-		super(tileEntityTypeIn);
+	public TileFarmingMachine(BlockEntityType<?> type, BlockPos pos, BlockState state, int rfPlanting, int rfHarvest, int rfScan, int invSize, int sapSlotFrom, int sapSlotTo) {
+		super(type, pos, state);
 		this.RF_PLANTING = rfPlanting;
 		this.RF_HARVEST = rfHarvest;
 		this.RF_SCAN = rfScan;
 		this.inventory = NonNullList.withSize(invSize, ItemStack.EMPTY);
-		this.energyStorage = LazyOptional.of(this::createEnergyHandler);
-		this.createEnergyHandler();
-		this.sap_start = sapSLotFrom;
+		this.sap_start = sapSlotFrom;
 		this.sap_end = sapSlotTo;
+		this.internalHandler = new SidedInvWrapper(this, Direction.DOWN);
+		this.itemHandler = LazyOptional.of(() -> this.internalHandler);
 	}
 
 	protected void setHarvestTickrate(long val) {
 		this.harvestTickRate = val;
 	}
 
-	@SuppressWarnings("deprecation")
+	// ---- world interaction -----------------------------------------------------------------------------------
+
+	/** Removes the block like a player would (break particles + Block.destroy), without drops. */
 	protected void breakBlock(BlockState s, BlockPos p) {
-
-		final boolean flag = s.getBlock().removedByPlayer(s, this.level, p, fakePlayer, true, Blocks.AIR.getFluidState(Blocks.AIR.defaultBlockState()));
-
-		if (flag) {
-			this.level.levelEvent(fakePlayer, 2001, p, Block.getId(s));
+		if (this.level.setBlock(p, Blocks.AIR.defaultBlockState(), 3)) {
+			this.level.levelEvent(2001, p, Block.getId(s));
 			s.getBlock().destroy(this.level, p, s);
-
-		}
-
-	}
-
-	@Override
-	public boolean canTakeItemThroughFace(int index, ItemStack stack, Direction direction) {
-		return !(index >= this.sap_start && index <= this.sap_end);
-	}
-
-	@Override
-	public boolean canPlaceItemThroughFace(int index, ItemStack stack, Direction direction) {
-
-		if ((index >= this.sap_start && index <= this.sap_end) && !(Block.byItem(stack.getItem()) instanceof IPlantable))
-			return false;
-
-		return this.inventory.get(index).isEmpty() || (ItemStack.isSame(this.inventory.get(index), stack) && ItemStack.tagMatches(this.inventory.get(index), stack));
-	}
-
-	boolean checkRedstone() {
-		switch (this.redstoneMode) {
-		case 0:
-			return true;
-		case 1:
-			return this.isBlockIndirectlyGettingPowered(this.getPos()) > 0;
-		case 2:
-			return this.isBlockIndirectlyGettingPowered(this.getPos()) <= 0;
-
-		default:
-			return true;
 		}
 	}
 
-	protected boolean CheckRedstone() {
-		switch (this.redstoneMode) {
-		case 0:
-			return true;
-		case 1:
-			return this.isBlockIndirectlyGettingPowered(this.getPos()) > 0;
-		case 2:
-			return this.isBlockIndirectlyGettingPowered(this.getPos()) <= 0;
-
-		default:
-			return true;
-		}
+	/** Uses the item on the block clicked in {@code hit}, without a player (the stack is consumed/damaged directly). */
+	protected InteractionResult useItemOn(ItemStack stack, BlockHitResult hit) {
+		// OFF_HAND: block transformers (hoe) only look at the player's off-hand item when used with the main hand.
+		// ItemStack.useOn is skipped on purpose: its Forge place hook requires a player.
+		return stack.getItem().useOn(new UseOnContext(this.level, null, InteractionHand.OFF_HAND, stack, hit));
 	}
 
-	protected abstract void checkScan();
-
-	@Override
-	public void clear() {
+	/** Hit result for clicking the top face of the block below {@code p}. */
+	protected static BlockHitResult hitTopOfBlockBelow(BlockPos p) {
+		final BlockPos below = p.below();
+		return new BlockHitResult(Vec3.atCenterOf(below).add(0, 0.5, 0), Direction.UP, below, false);
 	}
 
-	@Nonnull
-	private IEnergyStorage createEnergyHandler() {
-		if (this.rfStorage == null)
-			this.rfStorage = new EnergyStorageEX(20000, 20000, 0);
-
-		return this.rfStorage;
-	}
-
-	@Override
-	public ItemStack decrStackSize(int index, int count) {
-		return this.extractItem(index, count, false);
-	}
-
-	public ItemStack extractItem(int slot, int amount, boolean simulate) {
-
-		if (simulate)
-			return this.inventory.get(slot).copy().split(amount);
-		else
-			return this.inventory.get(slot).split(amount);
-
+	protected static boolean isPlantable(ItemStack stack) {
+		return !stack.isEmpty() && Block.byItem(stack.getItem()) instanceof IPlantable;
 	}
 
 	protected AABB getAxisRange() {
-		return new AABB(this.pos.subtract(new Vec3i(this.W, 0, this.N)).add(new Vec3i(0, this.offsetY, 0)), this.pos.add(new Vec3i(this.E, this.offsetY + 1, this.S)));
+		return new AABB(Vec3.atLowerCornerOf(this.worldPosition.offset(-this.W, this.offsetY, -this.N)), Vec3.atLowerCornerOf(this.worldPosition.offset(this.E, this.offsetY + 1, this.S)));
 	}
 
-	@Nonnull
-	@Override
-	public <T> LazyOptional<T> getCapability(@Nonnull Capability<T> cap, Direction side) {
-		if (cap == CapabilityItemHandler.ITEM_HANDLER_CAPABILITY)
-			return this.itemHandler.cast();
-		else if (cap == CapabilityEnergy.ENERGY)
-			return this.energyStorage.cast();
-
-		return LazyOptional.empty();
-
+	protected List<ItemEntity> getEntityItemsWithin() {
+		return this.level.getEntitiesOfClass(ItemEntity.class, this.getAxisRange().inflate(5, 5, 5), Entity::isAlive);
 	}
 
-	// int ENERGY_STORED = 0;
-	// final static int ENERGY_CAPACITY = 20000;
-	protected EnergyStorageEX getEnergyStorage() {
-		return (EnergyStorageEX) this.energyStorage.orElse(null);
+	protected abstract ItemStack getHarvestTool();
+
+	protected boolean insertDrops(ItemStack itemm) {
+		ItemStack item = itemm.copy();
+		for (int i = this.sap_start; i <= this.sap_end; i++) {
+			if (isPlantable(item))
+				item = this.internalHandler.insertItem(i, item, false);
+			if (item.isEmpty())
+				return true;
+		}
+		item = ItemHandlerHelper.insertItemStacked(this.internalHandler, item, false);
+		if (item.isEmpty() || item.getCount() < itemm.getCount())
+			return true;
+
+		this.overflow = item;
+		return false;
+	}
+
+	protected boolean overrideBreakBlockFunc(BlockState s, BlockPos p) {
+		return false;
+	}
+
+	protected boolean overridePlantFunc(VegetationBlock tree, ItemStack itm, BlockPos p, int sap_slot) {
+		return false;
+	}
+
+	protected boolean pickupItem(ItemEntity itemEntity) {
+		return this.insertDrops(itemEntity.getItem());
+	}
+
+	protected boolean plantSaplings(boolean doAction) {
+		if (this.plantingList == null || !this.plantingList.hasNext())
+			this.plantingList = BlockPos.betweenClosedStream(this.worldPosition.offset(-this.W, this.offsetY, -this.N), this.worldPosition.offset(this.E, this.offsetY, this.S)).map(BlockPos::immutable)
+					.iterator();
+
+		this.refillSlots();
+		final BlockPos p = this.plantingList.next();
+
+		for (int v = this.sap_start; v <= this.sap_end; v++) {
+			final ItemStack itm = this.inventory.get(v);
+			if (isPlantable(itm) && Block.byItem(itm.getItem()) instanceof VegetationBlock tree && !this.overridePlantFunc(tree, itm, p, v)) {
+				final BlockHitResult raytrace = hitTopOfBlockBelow(p);
+				this.prePlantProcessLocation(p, raytrace);
+				if (tree.defaultBlockState().canSurvive(this.level, p) && this.level.getBlockState(p).isAir() && doAction && this.useItemOn(itm, raytrace).consumesAction())
+					return true;
+			}
+		}
+		return false;
+	}
+
+	protected void prePlantProcessLocation(BlockPos blockPos, BlockHitResult raytrace) {
+	}
+
+	protected void refillSlots() {
+		for (int s = this.sap_start; s <= this.sap_end; s++)
+			// refill sapling slot
+			if (!this.inventory.get(s).isEmpty() || this.inventory.get(s).getCount() < this.inventory.get(s).getMaxStackSize())
+				for (int i = 0; i < this.sap_start; i++)
+					if (isPlantable(this.inventory.get(i))) {
+						this.inventory.set(i, this.internalHandler.insertItem(s, this.inventory.get(i), false));
+						if (this.inventory.get(i).isEmpty())
+							break;
+					}
+	}
+
+	protected boolean runHarvest() {
+		if (this.harvestingList != null && !this.harvestingList.isEmpty()) {
+			final BlockPos			p		= this.harvestingList.pop();
+			final BlockState		s		= this.level.getBlockState(p);
+			final List<ItemStack>	drops	= Block.getDrops(s, (ServerLevel) this.level, p, this.level.getBlockEntity(p), null, this.getHarvestTool());
+
+			for (final ItemStack itemStack : drops)
+				this.insertDrops(itemStack.copy());
+			if (!this.overrideBreakBlockFunc(s, p))
+				this.breakBlock(s, p);
+			return true;
+		}
+		return false;
+	}
+
+	protected void runPickupItems() {
+		this.coolDown--;
+		if (this.coolDown <= 0) {
+			this.coolDown = DEFAULT_COOLDOWN;
+			for (final ItemEntity entityItem : this.getEntityItemsWithin())
+				if (this.pickupItem(entityItem))
+					entityItem.discard();
+		}
+	}
+
+	protected boolean runPlant() {
+		return this.harvestingList.isEmpty() && this.getEnergyStored() >= this.RF_PLANTING && this.plantSaplings(true);
+	}
+
+	protected abstract boolean runScan();
+
+	protected abstract void checkScan();
+
+	// ---- energy / redstone -----------------------------------------------------------------------------------
+
+	public EnergyStorageEX getEnergyStorage() {
+		return this.rfStorage;
 	}
 
 	public int getEnergyStored() {
 		return this.rfStorage.getEnergyStored();
 	}
 
-	protected List<ItemEntity> getEntityItemsWithin() {
-		return this.level.getEntitiesOfClass(ItemEntity.class, this.getAxisRange().grow(5, 5, 5), (item) -> item.isAlive());
+	protected void useEnergy(int value) {
+		this.rfStorage.useEnergyUnchecked(value);
 	}
 
-	@Override
-	public int getGuiValueOf(int par, int side) {
-		return 0;
-	}
-
-	protected abstract ItemStack getHarvestTool();
-
-	@Override
-	public int getMaxStackSize(int side) {
-		return this.getMaxStackSize();
-	}
-
-	@Override
-	public int getMaxRange() {
-		return 10;
+	protected boolean checkRedstone() {
+		return switch (this.redstoneMode) {
+		case 1 -> this.isBlockIndirectlyGettingPowered(this.worldPosition) > 0;
+		case 2 -> this.isBlockIndirectlyGettingPowered(this.worldPosition) <= 0;
+		default -> true;
+		};
 	}
 
 	@Override
@@ -227,35 +251,25 @@ public abstract class TileFarmingMachine extends AbstractGuiTile implements Tick
 	}
 
 	@Override
-	public int getContainerSize() {
-		return this.inventory.size();
+	public void setRedstoneMode(int mode, Direction side) {
+		this.redstoneMode = mode;
+		this.setChanged();
 	}
 
 	@Override
-	public int getContainerSize(int side) {
-		return this.inventory.size();
+	public void RegisterRedstoneModes(ModuleRedstone module, Direction side) {
+		module.AddRedstoneMode("Always active", 0);
+		module.AddRedstoneMode("Active High", 1);
+		module.AddRedstoneMode("Active Low", 2);
 	}
 
+	// ---- GUI -------------------------------------------------------------------------------------------------
+
+	/** Subclasses add their slot module first, then call super. */
 	@Override
-	public int[] getSlotsForFace(Direction side) {
-
-		final int[] ls = new int[this.inventory.size()];
-		for (int i = 0; i < this.inventory.size(); i++)
-			ls[i] = i;
-
-		return ls;
-	}
-
-	@Override
-	public ItemStack getItem(int slot) {
-		if (slot >= this.getContainerSize(0))
-			return ItemStack.EMPTY;
-		return this.inventory.get(slot);
-	}
-
-	@Override
-	public ItemStack getItem(int index, int side) {
-		return this.getItem(index);
+	protected void registerModules(List<GuiModule> modules, @Nullable Direction side, Player player) {
+		modules.add(new ModuleRange(this, Items.STONE.getDefaultInstance(), side, false, false));
+		modules.add(new ModuleRedstone(this, side));
 	}
 
 	@Override
@@ -263,254 +277,109 @@ public abstract class TileFarmingMachine extends AbstractGuiTile implements Tick
 		return true;
 	}
 
-	protected boolean insertDrops(Level world, int x, int y, int z, ItemStack itemm) {
-		ItemStack item = itemm.copy();
-		for (int i = this.sap_start; i <= this.sap_end; i++) {
-			if (Block.byItem(item.getItem()) instanceof IPlantable)
-				item = this.itemHandler.resolve().get().insertItem(i, item, false);
-			if (item.isEmpty() || item.getCount() <= 0)
-				return true;
-		}
-		item = ItemHandlerHelper.insertItemStacked(this.itemHandler.resolve().get(), item, false);
-		if (item.isEmpty() || item.getCount() < itemm.getCount())
-			return true;
-
-		this.overflow = item;
-
-		return false;
+	@Override
+	public int getMaxRange() {
+		return 10;
 	}
 
-	public ItemStack insertItem(int slot, ItemStack stack, boolean simulate) {
+	// ---- capabilities ----------------------------------------------------------------------------------------
 
-		if (this.inventory.get(slot).isEmpty()) {
-			this.inventory.set(slot, stack.copy());
-			return ItemStack.EMPTY;
-		} else if (ItemStack.tagMatches(stack, this.inventory.get(slot)) && ItemStack.isSame(stack, this.inventory.get(slot))) {
-			final int	maxInsert	= this.inventory.get(slot).getMaxStackSize() - this.inventory.get(slot).getCount();
+	@Override
+	public <T> LazyOptional<T> getCapability(Capability<T> cap, @Nullable Direction side) {
+		if (!this.isRemoved()) {
+			if (cap == ForgeCapabilities.ITEM_HANDLER)
+				return this.itemHandler.cast();
+			if (cap == ForgeCapabilities.ENERGY)
+				return this.energyStorage.cast();
+		}
+		return super.getCapability(cap, side);
+	}
 
-			final int	toInsert	= Math.min(maxInsert, stack.getCount());
-			this.inventory.get(slot).grow(toInsert);
-			final ItemStack ret = stack.copy();
-			ret.shrink(toInsert);
-			return ret;
-		} else
-			return stack;
+	@Override
+	public void setRemoved() {
+		super.setRemoved();
+		this.itemHandler.invalidate();
+		this.energyStorage.invalidate();
+	}
+
+	// ---- Container / WorldlyContainer ------------------------------------------------------------------------
+
+	@Override
+	public boolean canTakeItemThroughFace(int index, ItemStack stack, Direction direction) {
+		return !(index >= this.sap_start && index <= this.sap_end);
+	}
+
+	@Override
+	public boolean canPlaceItemThroughFace(int index, ItemStack stack, @Nullable Direction direction) {
+		if (index >= this.sap_start && index <= this.sap_end && !isPlantable(stack))
+			return false;
+		return this.inventory.get(index).isEmpty() || ItemStack.isSameItemSameComponents(this.inventory.get(index), stack);
+	}
+
+	@Override
+	public int[] getSlotsForFace(Direction side) {
+		final int[] ls = new int[this.inventory.size()];
+		for (int i = 0; i < this.inventory.size(); i++)
+			ls[i] = i;
+		return ls;
+	}
+
+	@Override
+	public void clearContent() {
+	}
+
+	@Override
+	public int getContainerSize() {
+		return this.inventory.size();
 	}
 
 	@Override
 	public boolean isEmpty() {
-		return false;
-	}
-
-	@Override
-	public boolean stillValid(Player player) {
+		for (final ItemStack s : this.inventory)
+			if (!s.isEmpty())
+				return false;
 		return true;
 	}
 
 	@Override
-	public void setChanged(int side) {
-		this.setChanged();
-	}
-
-	protected boolean overrideBreakBlockFunc(BlockState s, BlockPos p, FakePlayer fakePlayer) {
-		return false;
-	}
-
-	protected boolean overridePlantFunc(BushBlock tree, ItemStack itm, BlockPos p, FakePlayer fakePlayer, int sap_slot) {
-		return false;
-	}
-
-	protected boolean pickupItem(Level world, ItemEntity itemStack) {
-		return this.insertDrops(world, 0, 0, 0, itemStack.getItem());
-	}
-
-	protected boolean plantSaplings(boolean doAction) {
-		if (this.plantingList == null || !this.plantingList.hasNext())
-			this.plantingList = BlockPos.betweenClosedStream(this.pos.add(-this.W, this.offsetY, -this.N), this.pos.add(this.E, this.offsetY, this.S)).iterator();
-
-		this.refillSlots();
-		final BlockPos p = this.plantingList.next();
-
-		for (int v = this.sap_start; v <= this.sap_end; v++) {
-			final ItemStack itm = this.inventory.get(v);
-
-			if (!itm.isEmpty() && Block.byItem(itm.getItem()) instanceof IPlantable) {
-				final Block block = Block.byItem(itm.getItem());
-				if ((block instanceof BushBlock)) {
-
-					final BushBlock tree = (BushBlock) block;
-
-					if (!this.overridePlantFunc(tree, itm, p, fakePlayer, v)) {
-						final BlockHitResult raytrace = new BlockHitResult(new Vec3(0, 0, 0), Direction.UP, p.add(0, -1, 0), true).withDirection(Direction.UP).withPosition(p.add(0, -1, 0));
-
-						this.prePlantProcessLocation(p, fakePlayer, raytrace);
-						if ((tree.canSurvive(this.level.getBlockState(p.add(0, 0, 0)), this.level, p)) && (this.level.getBlockState(p).getBlock().isAir(this.level.getBlockState(p), this.level, p)))
-							if (doAction) {
-
-								fakePlayer.setItemInHand(InteractionHand.MAIN_HAND, this.inventory.get(v));
-
-								final boolean ret = itm.useOn(new UseOnContext(fakePlayer, InteractionHand.MAIN_HAND, raytrace)) == InteractionResult.CONSUME;
-
-								this.inventory.set(v, fakePlayer.getItemInHand(InteractionHand.MAIN_HAND));
-								if (ret)
-									return ret;
-							}
-					}
-				}
-			}
-		} // for
-		return false;
-	}
-
-	protected void prePlantProcessLocation(BlockPos blockPos, FakePlayer fakePlayer, BlockHitResult raytrace) {
-
+	public ItemStack getItem(int slot) {
+		if (slot < 0 || slot >= this.inventory.size())
+			return ItemStack.EMPTY;
+		return this.inventory.get(slot);
 	}
 
 	@Override
-	public void read(BlockState state, CompoundTag nbt) {
-		super.read(state, nbt);
-		ContainerHelper.loadAllItems(nbt, this.inventory);
-
-		if (nbt.contains("redstoneMode"))
-			this.redstoneMode = nbt.getInt("redstoneMode");
-		this.getEnergyStorage().readNBT(nbt);
-	}
-
-	protected void refillSlots() {
-		for (int s = this.sap_start; s <= this.sap_end; s++)
-			// refill sapling slot
-			if (!this.inventory.get(s).isEmpty() || this.inventory.get(s).getCount() < this.inventory.get(s).getMaxStackSize())
-				for (int i = 0; i < this.sap_start; i++)
-					if (!this.inventory.get(i).isEmpty())
-						if (Block.byItem(this.inventory.get(i).getItem()) instanceof IPlantable) {
-							this.inventory.set(i, this.itemHandler.resolve().get().insertItem(s, this.inventory.get(i), false));
-							if (this.inventory.get(i).isEmpty())
-								break;
-						}
-	}
-
-	@Override
-	public void registerClientModules(GuiContainerBase container, Direction dir) {
-		super.registerClientModules(container, dir);
-
-		container.registerModule((new ModuleRangeClient(this, Items.STONE.getDefaultInstance(), dir, false, false)));
-		container.registerModule(new ModuleRedstoneClient(this, dir));
-	}
-
-	@Override
-	public void RegisterRedstoneModes(ModuleRedstoneClient handler, Direction side) {
-		handler.AddRedstoneMode("Always active", 0);
-		handler.AddRedstoneMode("Active High", 1);
-		handler.AddRedstoneMode("Active Low", 2);
-	}
-
-	@Override
-	public void registerServerModules(GuiContainerBase container, Direction dir) {
-		super.registerServerModules(container, dir);
-
-		container.registerModule(new ModuleRangeServer(this, dir));
-		container.registerModule(new ModuleRedstoneServer(this, dir));
+	public ItemStack removeItem(int index, int count) {
+		return ContainerHelper.removeItem(this.inventory, index, count);
 	}
 
 	@Override
 	public ItemStack removeItemNoUpdate(int index) {
-
-		return this.extractItem(index, this.inventory.get(index).getCount(), false);
+		return ContainerHelper.takeItem(this.inventory, index);
 	}
-
-	protected boolean runHarvest() {
-		if (!(this.harvestingList == null) && !this.harvestingList.isEmpty()) {
-
-			final BlockPos			p		= this.harvestingList.popPose();
-			final BlockState		s		= this.level.getBlockState(p);
-			final List<ItemStack>	drops	= s.getDrops(new LootContext.Builder((ServerLevel) this.level).withParameter(LootContextParams.TOOL, this.getHarvestTool()).withParameter(LootContextParams.ORIGIN, Vec3.atCenterOf(p)));
-
-			for (final ItemStack itemStack : drops)
-				this.insertDrops(this.level, this.pos.getX(), this.pos.getY(), this.pos.getZ(), itemStack.copy());
-			fakePlayer.setItemInHand(InteractionHand.MAIN_HAND, this.getHarvestTool());
-			if (!this.overrideBreakBlockFunc(s, p, fakePlayer))
-				this.breakBlock(s, p);
-			return true;
-		}
-
-		return false;
-	}
-
-	protected void runPickupItems() {
-		this.coolDown--;
-		if (this.coolDown <= 0) {
-			this.coolDown = DEFAULT_COOLDOWN;
-			final List<ItemEntity> ls = this.getEntityItemsWithin();
-			if (ls.size() > 0)
-				for (final ItemEntity entityItem : ls)
-					if (this.pickupItem(this.level, entityItem))
-						entityItem.remove();
-		}
-	}
-
-	protected boolean runPlant() {
-
-		if (this.harvestingList.isEmpty())
-			if (this.getEnergyStored() >= this.RF_PLANTING)
-				if (this.plantSaplings(true))
-					return true;
-		return false;
-	}
-
-	protected abstract boolean runScan();
 
 	@Override
 	public void setItem(int index, ItemStack stack) {
-
 		this.inventory.set(index, stack);
 	}
 
-	@Override
-	public void setItem(int index, ItemStack stack, int side) {
-		this.inventory.set(index, stack);
-	}
-
-	@Override
-	public void setOffsetY(int val) {
-		super.setOffsetY(val);
-
-	}
-
-	@Override
-	public void setRange(Direction facing, int range) {
-		super.setRange(facing, range);
-
-	}
-
-	@Override
-	public void setRedstoneMode(int mode, Direction side) {
-		this.redstoneMode = mode;
-	}
-
-	@Override
-	public void setValue(int id, int value, int side) {
-	}
+	// ---- tick ------------------------------------------------------------------------------------------------
 
 	@Override
 	public void tick() {
-		if (!this.hasLevel() || this.level.isClientSide)
+		if (this.level == null || this.level.isClientSide())
 			return;
 
-		if (this.hasLevel()) {
-			if (fakePlayer == null)
-				fakePlayer = new FakePlayer((ServerLevel) this.level, new GameProfile(UUID.fromString(Config.TREEFARM.FakePlayerUUID.get()), Config.TREEFARM.FakePlayerName.get()));
-		} else
-			return;
-
-		if (this.level.getLevelData().getGameTime() % 20 == 0)
+		final long time = this.level.getGameTime();
+		if (time % 20 == 0)
 			this.redOK = this.checkRedstone();
 
 		if (!this.redOK)
 			return;
 
-		if (this.level.getLevelData().getGameTime() % 3 == 0) {
+		if (time % 3 == 0) {
 			if (!this.overflow.isEmpty())
-				if (this.insertDrops(this.level, this.pos.getX(), this.pos.getY(), this.pos.getZ(), this.overflow.copy()))
+				if (this.insertDrops(this.overflow.copy()))
 					this.overflow = ItemStack.EMPTY;
 				else
 					return;
@@ -524,30 +393,34 @@ public abstract class TileFarmingMachine extends AbstractGuiTile implements Tick
 			this.checkScan();
 		}
 
-		if (this.level.getLevelData().getGameTime() % harvestTickRate == 0) {
-			if (this.getEnergyStored() >= this.RF_HARVEST)
-				if (this.runHarvest())
-					this.useEnergy(this.RF_HARVEST);
+		if (time % this.harvestTickRate == 0) {
+			if (this.getEnergyStored() >= this.RF_HARVEST && this.runHarvest())
+				this.useEnergy(this.RF_HARVEST);
 
 			if (this.runPlant())
 				this.useEnergy(this.RF_PLANTING);
 
 			this.runPickupItems();
-
 		}
-
 	}
 
-	protected void useEnergy(int value) {
-		this.rfStorage.useEnergyUnchecked(value);
+	// ---- save / load -----------------------------------------------------------------------------------------
+
+	@Override
+	protected void loadAdditional(ValueInput in) {
+		super.loadAdditional(in);
+		for (int i = 0; i < this.inventory.size(); i++)
+			this.inventory.set(i, ItemStack.EMPTY);
+		ContainerHelper.loadAllItems(in, this.inventory);
+		this.redstoneMode = in.getIntOr("redstoneMode", this.redstoneMode);
+		this.rfStorage.readNBT(in);
 	}
 
 	@Override
-	public CompoundTag write(CompoundTag compound) {
-		compound = ContainerHelper.saveAllItems(compound, this.inventory);
-		compound.putInt("redstoneMode", this.redstoneMode);
-		compound = this.getEnergyStorage().fillDefaultJigsawNBT(compound);
-		return super.write(compound);
+	protected void saveAdditional(ValueOutput out) {
+		super.saveAdditional(out);
+		ContainerHelper.saveAllItems(out, this.inventory);
+		out.putInt("redstoneMode", this.redstoneMode);
+		this.rfStorage.writeNBT(out);
 	}
-
 }

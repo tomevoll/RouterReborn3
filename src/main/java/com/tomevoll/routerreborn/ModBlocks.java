@@ -149,7 +149,7 @@ public final class ModBlocks {
 	public static final RegistryObject<BlockController>			BLOCK_CONTROLLER		= block("controller", BlockController::new, ModBlocks::machine);
 	public static final RegistryObject<BlockWallLamp>			BLOCK_WALL_LAMP			= block("wall_lamp", BlockWallLamp::new, () -> machine().lightLevel(s -> 15));
 	public static final RegistryObject<BlockFluidLight>			BLOCK_WATER				= block("light_water", p -> new BlockFluidLight(Fluids.WATER, p),
-			() -> BlockBehaviour.Properties.of().replaceable().noCollision().strength(100.0f).noLootTable().liquid().pushReaction(PushReaction.DESTROY).lightLevel(s -> 15));
+			() -> BlockBehaviour.Properties.of().replaceable().noCollision().strength(100.0f).noLootTable().liquid().pushReaction(PushReaction.POPPED).lightLevel(s -> 15));
 
 	// ---- block items ------------------------------------------------------------------------------------------
 

@@ -5,10 +5,10 @@
     32
   ],
   "textures": {
-    "1": "routerreborn:blocks/conduit/ItemConduit",
-    "2": "routerreborn:blocks/conduit/connectori",
-    "3": "routerreborn:blocks/conduit/itemconduitcore",
-    "4": "routerreborn:blocks/conduit/connectoro"
+    "1": "routerreborn:block/conduit/itemconduit",
+    "2": "routerreborn:block/conduit/connectori",
+    "3": "routerreborn:block/conduit/itemconduitcore",
+    "4": "routerreborn:block/conduit/connectoro"
   },
   "elements": [
     {

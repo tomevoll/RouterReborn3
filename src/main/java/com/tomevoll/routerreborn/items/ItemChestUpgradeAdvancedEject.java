@@ -1,56 +1,54 @@
 package com.tomevoll.routerreborn.items;
 
-import com.tomevoll.routerreborn.gui.item.ItemGuiModuleBase;
+import com.tomevoll.routerreborn.gui.framework.GuiModule;
 import com.tomevoll.routerreborn.gui.item.modules.ItemGuiAdvancedEject;
 import com.tomevoll.routerreborn.iface.IChestUpgrade;
-import com.tomevoll.routerreborn.util.ChestUtil;
+import com.tomevoll.routerreborn.util.ItemNbt;
 
+import net.minecraft.core.Direction;
 import net.minecraft.world.Container;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.nbt.CompoundTag;
-import net.minecraft.world.level.block.entity.BlockEntity;
-import net.minecraft.core.Direction;
 import net.minecraft.world.level.Level;
-import net.minecraftforge.items.CapabilityItemHandler;
+import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraftforge.items.IItemHandler;
 
+/**
+ * Eject with a GUI: choose which face of the neighbour to insert into, and filter upgrades placed in its own 9 slots
+ * replace the chest side's filters.
+ */
 public class ItemChestUpgradeAdvancedEject extends ItemChestUpgradeEject {
-
-	public int side = 6;
 
 	public ItemChestUpgradeAdvancedEject(Properties properties) {
 		super(properties);
-		this.setName("item.routerreborn.itemejectadvchest");
+	}
+
+	/** 0..5 = Direction index of the neighbour's face, 6 = default (the face touching the chest). */
+	public int getConnectingSide(ItemStack myItemStack) {
+		return ItemNbt.getOrEmpty(myItemStack).getIntOr(TAG_SIDE, DEFAULT_SIDE);
+	}
+
+	public void setSide(int value, ItemStack myItemStack) {
+		ItemNbt.update(myItemStack, t -> t.putInt(TAG_SIDE, value));
 	}
 
 	@Override
 	public void doUpgradeUpdate(Level world, int side, ItemStack[] upgrades, Container chest, ItemStack myStack, BlockEntity[] inv) {
-
-		if (world.isClientSide || world.getLevelData().getGameTime() % 20 != 0)
+		if (world.isClientSide() || world.getGameTime() % 20 != 0)
 			return;
 
-		final BlockEntity tmpTile = inv[side]; // world.getBlockEntity(x, y, z);
-		this.readFromNBT(myStack.getTag());
+		final ItemStack[] slots = getSlots(myStack);
 		boolean hasFilter = false;
+		for (final ItemStack itemStack : slots)
+			if (itemStack.getItem() instanceof IChestUpgrade u && u.isFilter()) {
+				hasFilter = true;
+				break;
+			}
 
-		for (final ItemStack itemStack : this.slots)
-			if (!itemStack.isEmpty() && itemStack.getItem() instanceof IChestUpgrade)
-				if (((IChestUpgrade) itemStack.getItem()).isFilter()) {
-					hasFilter = true;
-					break;
-				}
-
-		if (tmpTile != null && tmpTile.getCapability(CapabilityItemHandler.ITEM_HANDLER_CAPABILITY, this.direction == 6 ? Direction.values()[side].getOpposite() : Direction.values()[this.direction]).isPresent()) {
-			final IItemHandler it = tmpTile.getCapability(CapabilityItemHandler.ITEM_HANDLER_CAPABILITY, this.direction == 6 ? Direction.values()[side].getOpposite() : Direction.values()[this.direction]).orElse(null);
-			if (it != null)
-				ChestUtil.moveToItemHandler(chest, it, hasFilter ? this.slots : upgrades);
-
-		}
-	}
-
-	public int getConnectingSide(ItemStack myItemStack) {
-		this.readFromNBT(myItemStack.getTag());
-		return this.direction;
+		final int dir = this.getConnectingSide(myStack);
+		final Direction face = dir >= 0 && dir < 6 ? Direction.from3DDataValue(dir) : Direction.from3DDataValue(side).getOpposite();
+		final IItemHandler it = getHandler(inv, side, face);
+		if (it != null)
+			this.transfer(chest, it, hasFilter ? slots : upgrades);
 	}
 
 	@Override
@@ -59,56 +57,7 @@ public class ItemChestUpgradeAdvancedEject extends ItemChestUpgradeEject {
 	}
 
 	@Override
-	public boolean isBlackListItemOK(ItemStack itemStack, ItemStack myStack) {
-		return true;
+	protected GuiModule createModule(ItemStack stack) {
+		return new ItemGuiAdvancedEject(stack.copy());
 	}
-
-	@Override
-	public boolean isFilter() {
-		return false;
-	}
-
-	@Override
-	public int isWhitelistItemOK(ItemStack itemStack, ItemStack myStack) {
-		return -1;
-	}
-
-	@Override
-	public boolean isWhiteListMode() {
-		return false;
-	}
-
-	@Override
-	public void readFromNBT(CompoundTag compound) {
-		super.readFromNBT(compound);
-		if (compound == null)
-			compound = new CompoundTag();
-
-		if (compound.contains("side"))
-			this.direction = compound.getInt("side");
-		else
-			this.direction = 6;
-
-	}
-
-	@Override
-	public ItemGuiModuleBase registerScreen() {
-		return new ItemGuiAdvancedEject();
-	}
-
-	public void setSide(int value, ItemStack myItemStack) {
-		this.readFromNBT(myItemStack.getTag());
-		this.direction = value;
-		myItemStack.setTag(this.save());
-	}
-
-	@Override
-	public void setValue(int id, int value, ItemStack myStack, String senderModule) {
-		this.readFromNBT(myStack.getTag());
-		if (id == 1)
-			this.direction = value;
-		myStack.setTag(this.save());
-
-	}
-
 }

@@ -1,40 +1,53 @@
 package com.tomevoll.routerreborn.tileentity.abstracttiles;
 
+import org.jspecify.annotations.Nullable;
+
 import com.tomevoll.routerreborn.ModBlocks;
 import com.tomevoll.routerreborn.iface.IConnector;
 import com.tomevoll.routerreborn.iface.IFilter;
 import com.tomevoll.routerreborn.tileentity.TileConduit;
 
-import net.minecraft.world.Containers;
-import net.minecraft.world.item.ItemStack;
-import net.minecraft.nbt.CompoundTag;
-import net.minecraft.world.level.block.entity.BlockEntity;
-import net.minecraft.core.Direction;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.world.Containers;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.storage.ValueInput;
+import net.minecraft.world.level.storage.ValueOutput;
 
+/** One side of a conduit: connection type, forced-off flag, redstone mode and installed upgrades. */
 public abstract class AbstractConduitConnector implements IFilter, IConnector {
-	public boolean			BANDWIDTH_UPGRADE	= false;
-	private int				connectionType		= 0;
-	protected boolean		forced				= false;
-	public int				redstoneMode		= 0;
-	public boolean			SPEED_UPGRADE		= false;
-	protected BlockEntity	tile;
+	public boolean					BANDWIDTH_UPGRADE	= false;
+	private int						connectionType		= 0;
+	protected boolean				forced				= false;
+	public int						redstoneMode		= 0;
+	public boolean					SPEED_UPGRADE		= false;
+	protected @Nullable BlockEntity	tile;
+
+	protected static void drop(BlockEntity conduit, ItemStack stack) {
+		final Level level = conduit.getLevel();
+		if (level == null || level.isClientSide())
+			return;
+		final BlockPos p = conduit.getBlockPos();
+		Containers.dropItemStack(level, p.getX(), p.getY(), p.getZ(), stack);
+	}
+
+	private static ItemStack stackOf(Item item) {
+		return new ItemStack(item);
+	}
 
 	public boolean dropUpgrades(BlockEntity conduit) {
-
-		final int	x			= conduit.getBlockPos().getX();
-		final int	y			= conduit.getBlockPos().getY();
-		final int	z			= conduit.getBlockPos().getZ();
-		boolean		isChanged	= false;
+		boolean isChanged = false;
 		if (this.SPEED_UPGRADE) {
-			Containers.dropItemStack(conduit.getLevel(), x, y, z, new ItemStack(ModBlocks.ITEM_SPEED));
+			drop(conduit, stackOf(ModBlocks.ITEM_SPEED.get()));
 			isChanged = true;
 			this.SPEED_UPGRADE = false;
 		}
 
 		if (this.BANDWIDTH_UPGRADE) {
-			Containers.dropItemStack(conduit.getLevel(), x, y, z, new ItemStack(ModBlocks.ITEM_BANDWIDTH));
+			drop(conduit, stackOf(ModBlocks.ITEM_BANDWIDTH.get()));
 			isChanged = true;
 			this.BANDWIDTH_UPGRADE = false;
 		}
@@ -43,7 +56,7 @@ public abstract class AbstractConduitConnector implements IFilter, IConnector {
 
 	@Override
 	public int getConnectionType(boolean ignoreForced) {
-		return (this.forced == false || ignoreForced) ? this.connectionType : 0;
+		return (!this.forced || ignoreForced) ? this.connectionType : 0;
 	}
 
 	@Override
@@ -57,14 +70,21 @@ public abstract class AbstractConduitConnector implements IFilter, IConnector {
 	}
 
 	@Override
-	public void readFromNBT(CompoundTag tagCompound) {
-		this.forced = tagCompound.getBoolean("forced");
-		this.connectionType = tagCompound.getInt("connectionType");
-		this.redstoneMode = tagCompound.getInt("redstoneMode");
-		if (tagCompound.contains("speedupgrade"))
-			this.SPEED_UPGRADE = tagCompound.getBoolean("speedupgrade");
-		if (tagCompound.contains("bandwidthupgrade"))
-			this.BANDWIDTH_UPGRADE = tagCompound.getBoolean("bandwidthupgrade");
+	public void load(ValueInput in) {
+		this.forced = in.getBooleanOr("forced", false);
+		this.connectionType = in.getIntOr("connectionType", 0);
+		this.redstoneMode = in.getIntOr("redstoneMode", 0);
+		this.SPEED_UPGRADE = in.getBooleanOr("speedupgrade", this.SPEED_UPGRADE);
+		this.BANDWIDTH_UPGRADE = in.getBooleanOr("bandwidthupgrade", this.BANDWIDTH_UPGRADE);
+	}
+
+	@Override
+	public void save(ValueOutput out) {
+		out.putBoolean("forced", this.forced);
+		out.putInt("connectionType", this.connectionType);
+		out.putInt("redstoneMode", this.redstoneMode);
+		out.putBoolean("speedupgrade", this.SPEED_UPGRADE);
+		out.putBoolean("bandwidthupgrade", this.BANDWIDTH_UPGRADE);
 	}
 
 	@Override
@@ -82,53 +102,26 @@ public abstract class AbstractConduitConnector implements IFilter, IConnector {
 		this.redstoneMode = mode;
 	}
 
-	@Override
-	public void setTile(BlockEntity tile) {
-		//this.tile = tile;
-	}
-
-	public BlockEntity getTile(BlockPos pos, int i, Level world) {
-		if(this.tile == null || this.tile.isRemoved())
-		{
-			this.tile = world.getBlockEntity(pos.add(Direction.values()[i].getNormal()));
-		}
+	/** Cached neighbour block entity on side {@code i} of the conduit at {@code pos}. */
+	public @Nullable BlockEntity getTile(BlockPos pos, int i, Level level) {
+		if (this.tile == null || this.tile.isRemoved())
+			this.tile = level.getBlockEntity(pos.relative(Direction.from3DDataValue(i)));
 		return this.tile;
-		
 	}
-	
-	// @Override
-	// public BlockEntity getTile() {
-//		return tile;
-//	}
 
+	/** Removes the upgrade belonging to a GUI tab ("speed"/"bandwidth") and drops its item. */
 	public void uninstallUpgrade(String moduleID, BlockEntity conduit) {
-		final int	x	= conduit.getBlockPos().getX();
-		final int	y	= conduit.getBlockPos().getY();
-		final int	z	= conduit.getBlockPos().getZ();
-
 		if (moduleID.equalsIgnoreCase("speed")) {
 			if (this.SPEED_UPGRADE) {
-				Containers.dropItemStack(conduit.getLevel(), x, y, z, new ItemStack(ModBlocks.ITEM_SPEED));
+				drop(conduit, stackOf(ModBlocks.ITEM_SPEED.get()));
 				this.SPEED_UPGRADE = false;
 				conduit.setChanged();
 			}
 		} else if (moduleID.equalsIgnoreCase("bandwidth"))
 			if (this.BANDWIDTH_UPGRADE) {
-				Containers.dropItemStack(conduit.getLevel(), x, y, z, new ItemStack(ModBlocks.ITEM_BANDWIDTH));
+				drop(conduit, stackOf(ModBlocks.ITEM_BANDWIDTH.get()));
 				this.BANDWIDTH_UPGRADE = false;
 				conduit.setChanged();
 			}
-
 	}
-
-	@Override
-	public CompoundTag save(CompoundTag tag) {
-		tag.putBoolean("forced", this.forced);
-		tag.putInt("connectionType", this.connectionType);
-		tag.putInt("redstoneMode", this.redstoneMode);
-		tag.putBoolean("speedupgrade", this.SPEED_UPGRADE);
-		tag.putBoolean("bandwidthupgrade", this.BANDWIDTH_UPGRADE);
-		return tag;
-	}
-
 }

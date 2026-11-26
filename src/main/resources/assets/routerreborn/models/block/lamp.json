@@ -2,11 +2,11 @@
   "__createdwith": "opl's Model Creator",
   "ambientocclusion": false,
   "textures": {
-    "internal": "routerreborn:blocks/floodlight_internal",
-    "lside": "routerreborn:blocks/floodlight_side",
-    "bulb": "routerreborn:blocks/floodlight_bulb",
-    "ltop": "routerreborn:blocks/floodlight_top",
-    "particle": "routerreborn:blocks/floodlight_top"
+    "internal": "routerreborn:block/floodlight_internal",
+    "lside": "routerreborn:block/floodlight_side",
+    "bulb": "routerreborn:block/floodlight_bulb",
+    "ltop": "routerreborn:block/floodlight_top",
+    "particle": "routerreborn:block/floodlight_top"
   },
   "elements": [
     {

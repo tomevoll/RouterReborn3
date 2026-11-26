@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "iii",
+    "ibi",
+    "iii"
+  ],
+  "key": {
+    "i": "minecraft:iron_ingot",
+    "b": "minecraft:lava_bucket"
+  },
+  "result": {
+    "id": "routerreborn:itemvoidchest"
+  }
+}

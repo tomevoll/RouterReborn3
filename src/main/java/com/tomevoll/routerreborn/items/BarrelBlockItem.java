@@ -4,25 +4,22 @@ import com.tomevoll.routerreborn.ModBlocks;
 import com.tomevoll.routerreborn.blocks.BlockBarrel;
 import com.tomevoll.routerreborn.tileentity.TileEntityBarrel;
 
-import net.minecraft.world.level.block.Block;
-import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.context.UseOnContext;
-import net.minecraft.world.InteractionResultHolder;
-import net.minecraft.world.InteractionResult;
-import net.minecraft.world.InteractionHand;
-import net.minecraft.core.BlockPos;
-import net.minecraft.world.level.LevelReader;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.LevelReader;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraftforge.items.ItemHandlerHelper;
 
 public class BarrelBlockItem extends BlockItem {
 
 	public BarrelBlockItem(Block blockIn, Properties builder) {
 		super(blockIn, builder);
-
 	}
 
 	@Override
@@ -30,39 +27,28 @@ public class BarrelBlockItem extends BlockItem {
 		return false;
 	}
 
-	@Override
-	public InteractionResultHolder<ItemStack> use(Level worldIn, Player playerIn, InteractionHand handIn) {
-		return super.use(worldIn, playerIn, handIn);
-	}
-
+	/** Sneak + right click a lower tier barrel with a single barrel item: upgrade it in place, keeping the contents. */
 	@Override
 	public InteractionResult onItemUseFirst(ItemStack stack, UseOnContext context) {
+		final Player player = context.getPlayer();
+		if (player == null || !player.isShiftKeyDown() || stack.getCount() != 1)
+			return super.onItemUseFirst(stack, context);
 
-		// if (world.isClientSide)
-		// return super.onItemUseFirst(stack, context);
+		final Level level = context.getLevel();
+		final BlockPos pos = context.getClickedPos();
+		final BlockState state = level.getBlockState(pos);
+		if (!(state.getBlock() instanceof BlockBarrel barrel))
+			return super.onItemUseFirst(stack, context);
 
-		if (context.getPlayer().isShiftKeyDown() && stack.getCount() == 1) {
-			final BlockState tile = context.getLevel().getBlockState(context.getPos());
+		final int oldTier = level.getBlockEntity(pos) instanceof TileEntityBarrel t ? t.tier : 1;
+		final InteractionResult res = barrel.activate(state, level, pos, player, context.getHand());
+		if (res != InteractionResult.CONSUME)
+			return super.onItemUseFirst(stack, context);
 
-			if (tile.getBlock() instanceof BlockBarrel) {
-
-				final TileEntityBarrel	barrel		= (TileEntityBarrel) context.getLevel().getBlockEntity(context.getPos());
-				final int				old_tier	= barrel != null ? barrel.tier : 1;
-				final InteractionResult	res			= ((BlockBarrel) tile.getBlock()).use(tile, context.getLevel(), context.getPos(), context.getPlayer(), context.getHand(), null);
-				if (res == InteractionResult.CONSUME) {
-					stack.shrink(1);
-					ItemHandlerHelper.giveItemToPlayer(context.getPlayer(), old_tier == 1 ? new ItemStack(ModBlocks.BLOCK_BARREL_T1) : new ItemStack(ModBlocks.BLOCK_BARREL_T2));
-
-					return res;
-				} else
-					return super.onItemUseFirst(stack, context);
-			}
-
-			// return super.onItemUseFirst(player, world, pos, side, hitX, hitY, hitZ, hand);
+		if (!level.isClientSide()) {
+			stack.shrink(1);
+			ItemHandlerHelper.giveItemToPlayer(player, new ItemStack(oldTier == 1 ? ModBlocks.BLOCK_BARREL_T1.get() : ModBlocks.BLOCK_BARREL_T2.get()));
 		}
-
-		return super.onItemUseFirst(stack, context);
-
+		return res;
 	}
-
 }

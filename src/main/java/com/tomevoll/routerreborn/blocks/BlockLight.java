@@ -1,103 +1,84 @@
 package com.tomevoll.routerreborn.blocks;
 
+import org.jspecify.annotations.Nullable;
+
 import com.tomevoll.routerreborn.ModBlocks;
 
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.BlockGetter;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.AirBlock;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.RenderShape;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.material.Material;
-import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.redstone.Orientation;
 import net.minecraft.world.phys.shapes.CollisionContext;
-import net.minecraft.world.phys.shapes.VoxelShape;
 import net.minecraft.world.phys.shapes.Shapes;
-import net.minecraft.world.level.BlockGetter;
-import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.shapes.VoxelShape;
 
+/**
+ * Invisible light-emitting air below a {@link BlockLamp}; extends itself downwards through air and disappears when the
+ * block above is no longer a lamp/light. Properties (air, no collision, light 15) come from {@link ModBlocks}.
+ */
 public class BlockLight extends Block {
-	public BlockLight() {
-		super(Properties.create(Material.AIR).lightLevel(blockState -> 15).doesNotBlockMovement().noDrops().setAirSupply());
-		this.setRegistryName("airlight");
+	public BlockLight(Properties properties) {
+		super(properties);
 	}
 
 	@Override
-	public VoxelShape getCollisionShape(BlockState state, BlockGetter reader, BlockPos pos) {
+	protected VoxelShape getCollisionShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
 		return Shapes.empty();
 	}
 
 	@Override
-	public VoxelShape getCollisionShape(BlockState state, BlockGetter worldIn, BlockPos pos, CollisionContext context) {
+	protected VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
 		return Shapes.empty();
 	}
 
-	public int getLightEmission() {
-
+	@Override
+	public int getLightEmission(BlockState state, BlockGetter level, BlockPos pos) {
 		return 15;
 	}
 
 	@Override
-	public int getLightEmission(BlockState state, BlockGetter world, BlockPos pos) {
-		// Block block = world.getBlockState(pos).getBlock();
-		// if (block != this) {
-		// return block.getLightEmission(state, world, pos);
-		// }
-		return this.getLightEmission();
-	}
-
-	@Override
-	public int getLightBlock(BlockState state, BlockGetter worldIn, BlockPos pos) {
-
+	protected int getLightDampening(BlockState state) {
 		return 0;
 	}
 
 	@Override
-	public RenderShape getRenderShape(BlockState state) {
+	protected boolean propagatesSkylightDown(BlockState state) {
+		return true;
+	}
+
+	@Override
+	protected RenderShape getRenderShape(BlockState state) {
 		return RenderShape.INVISIBLE;
 	}
 
-	@Override
-	public VoxelShape getShape(BlockState state, BlockGetter worldIn, BlockPos pos, CollisionContext context) {
-		return Shapes.empty();
-	}
-
-	@Override
-	public boolean isAir(BlockState state) {
-		return true;
-
-	}
-
-	private boolean isValidBlockAbove(Block block) {
+	private static boolean isValidBlockAbove(Block block) {
 		return block instanceof BlockLight || block instanceof BlockLamp;
 	}
 
 	@Override
-	public void neighborChanged(BlockState state, Level worldIn, BlockPos pos, Block blockIn, BlockPos fromPos, boolean isMoving) {
-
-		final BlockState	upState	= worldIn.getBlockState(pos.above());
-		Block				bl		= upState.getBlock();
-
-		if (!this.isValidBlockAbove(bl)) {
-			// worldIn.setBlock(pos, Blocks.AIR.defaultBlockState(), 2);//
-			worldIn.removeBlock(pos, false);
-			worldIn.getLightEngine().checkBlock(pos);
+	protected void neighborChanged(BlockState state, Level level, BlockPos pos, Block block, @Nullable Orientation orientation, boolean movedByPiston) {
+		if (!isValidBlockAbove(level.getBlockState(pos.above()).getBlock())) {
+			level.removeBlock(pos, false);
+			level.getLightEngine().checkBlock(pos);
 		} else {
-			bl = worldIn.getBlockState(pos.below()).getBlock();
-			if (pos.below().getY() > 0)
-				if (bl instanceof AirBlock) {
-					worldIn.setBlock(pos.below(), ModBlocks.LIGHT_BLOCK.defaultBlockState(), 3);
-					worldIn.getLightEngine().checkBlock(pos.below());
-				}
+			final BlockPos below = pos.below();
+			if (below.getY() > level.getMinY() && level.getBlockState(below).getBlock() instanceof AirBlock) {
+				level.setBlock(below, ModBlocks.LIGHT_BLOCK.get().defaultBlockState(), 3);
+				level.getLightEngine().checkBlock(below);
+			}
 		}
 	}
 
-	@SuppressWarnings("deprecation")
 	@Override
-	public void onPlace(BlockState state, Level worldIn, BlockPos pos, BlockState oldState, boolean isMoving) {
-		final BlockState bl = worldIn.getBlockState(pos.below());
-		if (bl.isAir()) {
-			worldIn.setBlock(pos.below(), ModBlocks.LIGHT_BLOCK.defaultBlockState(), 3);
-			worldIn.getLightEngine().checkBlock(pos.below());
+	protected void onPlace(BlockState state, Level level, BlockPos pos, BlockState oldState, boolean movedByPiston) {
+		final BlockPos below = pos.below();
+		if (level.getBlockState(below).isAir()) {
+			level.setBlock(below, ModBlocks.LIGHT_BLOCK.get().defaultBlockState(), 3);
+			level.getLightEngine().checkBlock(below);
 		}
 	}
-
 }

@@ -1,69 +1,72 @@
 package com.tomevoll.routerreborn.tileentity;
 
-import javax.annotation.Nullable;
+import java.util.List;
+import java.util.Optional;
+
+import org.jspecify.annotations.Nullable;
 
 import com.tomevoll.routerreborn.ModBlocks;
-import com.tomevoll.routerreborn.gui.block.container.GuiContainerBase;
-import com.tomevoll.routerreborn.gui.block.modules.ModuleGeneratorClient;
-import com.tomevoll.routerreborn.gui.block.modules.ModuleGeneratorServer;
+import com.tomevoll.routerreborn.gui.block.modules.ModuleGenerator;
+import com.tomevoll.routerreborn.gui.framework.GuiModule;
 import com.tomevoll.routerreborn.tileentity.abstracttiles.AbstractTileMachine;
 
-import java.util.Stack;
-import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.item.ItemStack;
-import net.minecraft.nbt.CompoundTag;
-import net.minecraft.world.level.block.entity.AbstractFurnaceBlockEntity;
-import net.minecraft.world.level.block.entity.BlockEntity;
-import net.minecraft.core.Direction;
 import net.minecraft.core.BlockPos;
-import net.minecraftforge.common.ForgeHooks;
-import net.minecraftforge.energy.CapabilityEnergy;
+import net.minecraft.core.Direction;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.component.CookingFuel;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.storage.loot.LootContext;
+import net.minecraft.world.level.storage.loot.LootParams;
+import net.minecraft.world.level.storage.loot.parameters.LootContextParamSets;
+import net.minecraft.world.level.storage.loot.parameters.LootContextParams;
+import net.minecraft.world.level.storage.loot.providers.number.ints.ResolvableInt;
+import net.minecraft.world.phys.Vec3;
+import net.minecraftforge.common.capabilities.ForgeCapabilities;
 import net.minecraftforge.energy.IEnergyStorage;
+import net.minecraftforge.event.ForgeEventFactory;
 
+/** Burns furnace fuel into Forge energy and pushes it into neighbouring energy receivers. */
 public class TileGenerator extends AbstractTileMachine {
 
-	private static final int[]	allSlot		= new int[] { 0 };
-	private final int			FUEL_SLOT	= 0;
-	boolean						hasScanned	= false;
-	Stack<IEnergyStorage>		lst			= new Stack<IEnergyStorage>();
-	IEnergyStorage[]			sides		= new IEnergyStorage[6];
+	private static final int[]				allSlot		= new int[] { 0 };
+	private static final int				FUEL_SLOT	= 0;
+	private boolean							hasScanned	= false;
+	private int								lastSide	= 0;
+	private final @Nullable IEnergyStorage[]	sides		= new IEnergyStorage[6];
 
-	public TileGenerator() {
-		super(ModBlocks.GENERATOR_TILE, null, 1, 200, 20000, ENERGY_TYPE.PRODUCER, 40);
+	public TileGenerator(BlockPos pos, BlockState state) {
+		super(ModBlocks.GENERATOR_TILE.get(), pos, state, null, 1, 200, 20000, ENERGY_TYPE.PRODUCER, 40);
 	}
 
 	@Override
 	public boolean canPlaceItemThroughFace(int index, ItemStack itemStackIn, @Nullable Direction direction) {
-		return AbstractFurnaceBlockEntity.isFuel(itemStackIn);
-	}
-
-	@Override
-	public ItemStack decrStackSize(int index, int count, int side) {
-		return null;
+		return this.isFuel(itemStackIn);
 	}
 
 	@Override
 	public void dropExtraItems() {
 	}
 
+	private boolean isFuel(ItemStack stack) {
+		return this.level instanceof ServerLevel ? this.getBurnDuration(stack) > 0 : stack.has(DataComponents.COOKING_FUEL);
+	}
+
+	/** Burn time like the vanilla furnace (cooking_fuel component + Forge fuel event); server only. */
 	protected int getBurnDuration(ItemStack stackIn) {
-		return ForgeHooks.getBurnDuration(stackIn);// net.minecraftforge.event.ForgeEventFactory.getItemBurnTime(stackIn, ret == -1 ? 0 : ret);
-
-	}
-
-	@Override
-	public int getGuiValueOf(int par, int side) {
-		return 0;
-	}
-
-	@Override
-	public int getMaxStackSize(int side) {
-		return 0;
-	}
-
-	@Override
-	public int getContainerSize(int side) {
-		return 1;
+		if (stackIn.isEmpty() || !(this.level instanceof ServerLevel sl))
+			return 0;
+		final LootContext ctx = new LootContext.Builder(new LootParams.Builder(sl)
+				.withParameter(LootContextParams.BLOCK_STATE, this.getBlockState())
+				.withParameter(LootContextParams.BLOCK_ENTITY, this)
+				.withParameter(LootContextParams.ORIGIN, Vec3.atCenterOf(this.worldPosition))
+				.withParameter(LootContextParams.CONTAINER, this)
+				.create(LootContextParamSets.CONTAINER_PROCESS)).create(Optional.empty());
+		final int vanilla = ResolvableInt.getFromItem(stackIn, DataComponents.COOKING_FUEL, CookingFuel::burnTime, ctx, 0);
+		return ForgeEventFactory.getItemBurnTime(stackIn, vanilla, null);
 	}
 
 	@Override
@@ -72,32 +75,21 @@ public class TileGenerator extends AbstractTileMachine {
 	}
 
 	@Override
-	public ItemStack getItem(int index, int side) {
-		return null;
-	}
-
-	@Override
 	public boolean hasGuiOnSide(int ordinal) {
 		return true;
 	}
 
 	@Override
-	public void setChanged(int side) {
-	}
-
-	@Override
 	protected boolean onPrepareProcessStart() {
-
-		final ItemStack fuel = this.slots.get(this.FUEL_SLOT);
-		if (AbstractFurnaceBlockEntity.isFuel(fuel) && this.getEnergyStorage().getEnergyStored() < this.getEnergyStorage().getMaxEnergyStored()) {
-			this.processingTimeTotal = this.getBurnDuration(fuel);
+		final ItemStack	fuel		= this.slots.get(FUEL_SLOT);
+		final int		burnTime	= this.getBurnDuration(fuel);
+		if (burnTime > 0 && this.rfStorage.getEnergyStored() < this.rfStorage.getMaxEnergyStored()) {
+			this.processingTimeTotal = burnTime;
 			this.processingTime = 0;
-			this.slots.get(this.FUEL_SLOT).shrink(1);
+			fuel.shrink(1);
 			this.dirtyFlag = true;
 			return true;
-
 		}
-
 		return false;
 	}
 
@@ -113,48 +105,22 @@ public class TileGenerator extends AbstractTileMachine {
 	}
 
 	@Override
-	public void read(BlockState state, CompoundTag compound) {
-		super.read(state, compound);
-		this.scanAround();
-	}
-
-	@Override
-	public void registerClientModules(GuiContainerBase container, Direction dir) {
-		container.registerModule(new ModuleGeneratorClient(null));
-	}
-
-	@Override
-	public void registerServerModules(GuiContainerBase container, Direction dir) {
-		container.registerModule(new ModuleGeneratorServer(null));
-	}
-
-	@Override
-	public ItemStack removeItemNoUpdate(int index, int side) {
-		return null;
+	protected void registerModules(List<GuiModule> modules, @Nullable Direction side, Player player) {
+		modules.add(new ModuleGenerator(null));
 	}
 
 	private void scanAround() {
-		if (this.hasLevel())
-			for (final Direction dir : Direction.values()) {
-				final BlockEntity t = this.level.getBlockEntity(this.worldPosition.add(dir.getNormal()));
-				if (t != null && !t.isRemoved()) {
-					final IEnergyStorage e = t.getCapability(CapabilityEnergy.ENERGY, dir.getOpposite()).orElse(null);
-					if (e != null)
-						this.sides[dir.getIndex()] = e;
-				}
-			}
-
+		if (this.level == null)
+			return;
+		for (final Direction dir : Direction.values()) {
+			IEnergyStorage		e	= null;
+			final BlockEntity	t	= this.level.getBlockEntity(this.worldPosition.relative(dir));
+			if (t != null && !t.isRemoved())
+				e = t.getCapability(ForgeCapabilities.ENERGY, dir.getOpposite()).resolve().orElse(null);
+			this.sides[dir.ordinal()] = e;
+		}
 	}
 
-	@Override
-	public void setItem(int index, ItemStack stack, int side) {
-	}
-
-	@Override
-	public void setValue(int id, int value, int side) {
-	}
-
-	int lastSide = 0;
 	@Override
 	protected void tickServer() {
 		super.tickServer();
@@ -164,59 +130,27 @@ public class TileGenerator extends AbstractTileMachine {
 			this.hasScanned = true;
 		}
 
-		
-		
-		
-		final IEnergyStorage cap = this.getEnergyStorage();
-		this.lst.clear();
-		
-		
-		for(int i = 0; i < Direction.values().length; i++)
-		{
-			if(lastSide >= 6)
-				lastSide = 0;
-			
-			final IEnergyStorage e = this.sides[lastSide];
-			if (e != null)
-				if (e.canReceive())
-				{ 
-					int canSend = cap.extractEnergy(this.rfMaxTransfer, true);
-					int				maxTrans	=  e.receiveEnergy(canSend, false);
-					cap.extractEnergy(Math.min(canSend, maxTrans), false);
-					
-				}
-			lastSide++;
-			if(cap.getEnergyStored() <=0)
+		// push energy round-robin into the neighbours
+		final IEnergyStorage cap = this.rfStorage;
+		for (int i = 0; i < Direction.values().length; i++) {
+			if (this.lastSide >= 6)
+				this.lastSide = 0;
+
+			final IEnergyStorage e = this.sides[this.lastSide];
+			if (e != null && e.canReceive()) {
+				final int	canSend		= cap.extractEnergy(this.rfMaxTransfer, true);
+				final int	maxTrans	= e.receiveEnergy(canSend, false);
+				cap.extractEnergy(Math.min(canSend, maxTrans), false);
+			}
+			this.lastSide++;
+			if (cap.getEnergyStored() <= 0)
 				return;
 		}
-		
-		/*
-		for (final Direction dir : Direction.values()) {
-			// BlockEntity t = world.getBlockEntity(pos.add(dir.getNormal()));
-			// if (t != null && !t.isRemoved()) {
-			final IEnergyStorage e = this.sides[dir.getIndex()];// t.getCapability(CapabilityEnergy.ENERGY, dir.getOpposite()).orElse(null);
-			if (e != null)
-				if (e.canReceive() && e.receiveEnergy(this.rfMaxTransfer, true) > 0)
-					this.lst.pushPose(e);
-
-		}
-
-		final int count = this.lst.size();
-		if (this.lst.size() > 0)
-			for (int i = 0; i < this.lst.size(); i++) {
-				final IEnergyStorage	stor		= this.lst.popPose();
-				final int				maxTrans	= cap.extractEnergy(this.rfMaxTransfer/count, true);
-				int						canSend		= stor.receiveEnergy(maxTrans, true);
-				canSend = cap.extractEnergy(Math.min(canSend, maxTrans), false);
-				stor.receiveEnergy(canSend, false);
-			}
-*/
 	}
 
 	@Override
-	public void TileNeighborChanged(BlockPos target, BlockEntity t) {
+	public void TileNeighborChanged(BlockPos target, @Nullable BlockEntity t) {
 		super.TileNeighborChanged(target, t);
 		this.scanAround();
 	}
-
 }

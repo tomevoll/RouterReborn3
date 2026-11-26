@@ -5,7 +5,7 @@
     128
   ],
   "textures": {
-    "1": "routerreborn:blocks/conduit/energyconduit"
+    "1": "routerreborn:block/conduit/energyconduit"
   },
   "elements": [
     {

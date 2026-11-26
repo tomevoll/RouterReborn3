@@ -1,8 +1,8 @@
 {
     "parent": "block/orientable",
     "textures": {
-        "top": "routerreborn:blocks/farm_top",
-        "front": "routerreborn:blocks/farm_side",
-        "side": "routerreborn:blocks/farm_side"
+        "top": "routerreborn:block/farm_top",
+        "front": "routerreborn:block/farm_side",
+        "side": "routerreborn:block/farm_side"
     }
 }

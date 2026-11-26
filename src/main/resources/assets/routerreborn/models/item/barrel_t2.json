@@ -1,5 +1,5 @@
 {
-  "parent": "builtin/entity",
+  "parent": "routerreborn:block/barrel_t2",
   "display": {
     "gui": {
       "rotation": [

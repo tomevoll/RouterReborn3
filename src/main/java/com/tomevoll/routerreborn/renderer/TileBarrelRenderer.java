@@ -1,351 +1,210 @@
 package com.tomevoll.routerreborn.renderer;
 
-import javax.annotation.Nonnull;
+import org.jspecify.annotations.Nullable;
 
-import com.mojang.blaze3d.matrix.MatrixStack;
-import com.mojang.blaze3d.systems.RenderSystem;
-import com.mojang.blaze3d.vertex.IVertexBuilder;
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.math.Axis;
 import com.tomevoll.routerreborn.Config;
+import com.tomevoll.routerreborn.RouterReborn;
 import com.tomevoll.routerreborn.tileentity.TileEntityBarrel;
 
-import java.util.function.Consumer;
-import java.util.function.Function;
-import net.minecraft.world.level.block.Block;
-import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.block.HalfTransparentBlock;
-import net.minecraft.world.level.block.StainedGlassPaneBlock;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.renderer.MultiBufferSource;
-import net.minecraft.client.renderer.entity.ItemRenderer;
-import com.mojang.blaze3d.platform.Lighting;
-import net.minecraft.client.renderer.RenderType;
-import com.mojang.blaze3d.vertex.Tesselator;
-import net.minecraft.client.resources.model.BakedModel;
-import net.minecraft.client.renderer.block.model.ItemTransforms;
-import net.minecraft.client.resources.model.ModelResourceLocation;
-import net.minecraft.client.renderer.texture.TextureAtlas;
-import net.minecraft.client.renderer.texture.TextureAtlasSprite;
+import net.minecraft.client.renderer.MapRenderer;
+import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
-import net.minecraft.client.renderer.blockentity.BlockEntityRenderDispatcher;
-import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.item.BlockItem;
-import net.minecraft.world.item.MapItem;
-import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.Items;
-import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
+import net.minecraft.client.renderer.blockentity.state.BlockEntityRenderState;
+import net.minecraft.client.renderer.feature.ModelFeatureRenderer;
+import net.minecraft.client.renderer.item.ItemModelResolver;
+import net.minecraft.client.renderer.item.ItemStackRenderState;
+import net.minecraft.client.renderer.rendertype.RenderTypes;
+import net.minecraft.client.renderer.state.MapRenderState;
+import net.minecraft.client.renderer.state.level.CameraRenderState;
+import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.core.Direction;
-import net.minecraft.resources.ResourceLocation;
-import net.minecraft.core.BlockPos;
-import com.mojang.math.Matrix3f;
-import com.mojang.math.Quaternion;
-import com.mojang.math.Vector3f;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.network.chat.Style;
+import net.minecraft.resources.Identifier;
+import net.minecraft.util.FormattedCharSequence;
+import net.minecraft.world.item.ItemDisplayContext;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.MapItem;
+import net.minecraft.world.level.saveddata.maps.MapId;
 import net.minecraft.world.level.saveddata.maps.MapItemSavedData;
+import net.minecraft.world.phys.Vec3;
 
-public class TileBarrelRenderer<T extends BlockEntity> extends BlockEntityRenderer<T> {
+/**
+ * Storage barrel front: the stored item (or map), the count line, the item name and a lock icon. Fades out between 15 and 20
+ * blocks. Transform chain kept from the 1.16 renderer.
+ */
+public class TileBarrelRenderer implements BlockEntityRenderer<TileEntityBarrel, TileBarrelRenderer.State> {
+	public static final Identifier	LOCK_TEXTURE	= Identifier.fromNamespaceAndPath(RouterReborn.MODID, "textures/block/lockgray.png");
+	static final float				RENDER_DISTANCE	= 20f;
 
-	static final Quaternion					EAST			= Vector3f.YP.rotationDegrees(-90);
-	static Font						font			= null;
-	public static final ResourceLocation	lockIcon		= new ResourceLocation("routerreborn", "blocks/lockgray");
-	static Minecraft						mc				= null;
-	static TextureAtlasSprite				sprite			= null;
-	static final float						renderDistance	= 20f;
-	static final Quaternion					NORTH			= Vector3f.YP.rotationDegrees(0);
-	static final Quaternion					SOUTH			= Vector3f.YP.rotationDegrees(180);
-	static final Quaternion					WEST			= Vector3f.YP.rotationDegrees(90);
-	static final Quaternion					ZROT			= Vector3f.ZP.rotationDegrees(180);
+	private final ItemModelResolver	itemModelResolver;
+	private final Font				font;
 
-	static void renderFastItem(@Nonnull ItemStack itemStack, MatrixStack matrix, MultiBufferSource buffer, int combinedLight, int combinedOverlay, Direction side, float partialTickTime, float alpha) {
-		if (mc == null)
-			mc = Minecraft.getInstance();
-
-		final ItemRenderer renderItem = mc.getItemRenderer();
-		matrix.pushPose();
-		final Consumer<MultiBufferSource> finish = (MultiBufferSource buf) -> {
-			if (buf instanceof MultiBufferSource.Impl)
-				((MultiBufferSource.Impl) buf).end();
-		};
-
-		try {
-
-			final BakedModel	itemModel	= renderItem.getModel(itemStack, null, null);
-			final boolean		render3D	= itemModel.isGui3d();
-			finish.accept(buffer);
-
-			if (render3D)
-				Lighting.setupFor3DItems();
-			else
-				Lighting.setupForFlatItems();
-			// Matrix3f oldNormal = matrix.getLast().normal().copy();
-			matrix.getLast().normal().set(Matrix3f.createScaleMatrix(1, -1, 1));
-			// RenderSystem._color4f(1, 1, 1, alpha);
-			renderItem.renderItem(itemStack, ItemTransforms.TransformType.GUI, false, matrix, buffer, combinedLight, combinedOverlay, itemModel);
-			// matrix.getLast().normal().set(oldNormal);
-			finish.accept(buffer);
-		} catch (final Exception e) {
-		}
-		matrix.popPose();
+	public TileBarrelRenderer(BlockEntityRendererProvider.Context context) {
+		this.itemModelResolver = context.itemModelResolver();
+		this.font = context.font();
 	}
 
-	public static void renderItem(ItemRenderer renderer, ItemStack itemStackIn, ItemTransforms.TransformType transformTypeIn, boolean leftHand, MatrixStack matrixStackIn, MultiBufferSource bufferIn, int combinedLightIn,
-			int combinedOverlayIn, BakedModel modelIn) {
-		if (!itemStackIn.isEmpty()) {
-			matrixStackIn.pushPose();
-			final boolean flag = transformTypeIn == ItemTransforms.TransformType.GUI || transformTypeIn == ItemTransforms.TransformType.GROUND || transformTypeIn == ItemTransforms.TransformType.FIXED;
-			if (itemStackIn.getItem() == Items.TRIDENT && flag)
-				modelIn = renderer.getItemModelShaper().getModelManager().getModel(new ModelResourceLocation("minecraft:trident#inventory"));
-
-			modelIn = net.minecraftforge.client.ForgeHooksClient.handleCameraTransforms(matrixStackIn, modelIn, transformTypeIn, leftHand);
-
-			matrixStackIn.translate(-0.5D, -0.5D, -0.5D);
-			if (!modelIn.isCustomRenderer() && (itemStackIn.getItem() != Items.TRIDENT || flag)) {
-				boolean flag1;
-				if (transformTypeIn != ItemTransforms.TransformType.GUI && !transformTypeIn.firstPerson() && itemStackIn.getItem() instanceof BlockItem) {
-					final Block block = ((BlockItem) itemStackIn.getItem()).getBlock();
-					flag1 = !(block instanceof HalfTransparentBlock) && !(block instanceof StainedGlassPaneBlock);
-				} else
-					flag1 = true;
-				if (modelIn.isLayered())
-					net.minecraftforge.client.ForgeHooksClient.drawItemLayered(renderer, modelIn, itemStackIn, matrixStackIn, bufferIn, combinedLightIn, combinedOverlayIn, flag1);
-				else {
-					final RenderType	rendertype	= RenderType.translucentNoCrumbling();	// itemStackIn.hasEffect() ? RenderTypeLookup.getRenderType(itemStackIn, flag1) : flag1 ? RenderType.translucentNoCrumbling() :
-					// RenderType.cutout();//
-					// RenderTypeLookup.getRenderType(itemStackIn, flag1);
-					IVertexBuilder		ivertexbuilder;
-					if (itemStackIn.getItem() == Items.COMPASS && itemStackIn.hasEffect()) {
-						matrixStackIn.pushPose();
-						final MatrixStack.Entry matrixstack$entry = matrixStackIn.getLast();
-
-						matrixstack$entry.getMatrix().mul(0.5F);
-
-						if (flag1)
-							ivertexbuilder = ItemRenderer.getCompassFoilBufferDirect(bufferIn, rendertype, matrixstack$entry);
-						else
-							ivertexbuilder = ItemRenderer.getCompassFoilBuffer(bufferIn, rendertype, matrixstack$entry);
-
-						matrixStackIn.popPose();
-					} else if (flag1)
-						ivertexbuilder = ItemRenderer.getFoilBufferDirect(bufferIn, rendertype, true, itemStackIn.hasEffect());
-					else
-						ivertexbuilder = ItemRenderer.getBuffer(bufferIn, rendertype, true, itemStackIn.hasEffect());
-
-					renderer.renderModelLists(modelIn, itemStackIn, combinedLightIn, combinedOverlayIn, matrixStackIn, ivertexbuilder);
-
-				}
-			} else
-				itemStackIn.getItem().getItemStackTileEntityRenderer().renderByItem(itemStackIn, transformTypeIn, matrixStackIn, bufferIn, combinedLightIn, combinedOverlayIn);
-
-			matrixStackIn.popPose();
-		}
-	}
-
-	Function<ResourceLocation, TextureAtlasSprite>	atlas		= null;
-
-	Quaternion										rotation	= Vector3f.YP.rotationDegrees(0);
-
-	public TileBarrelRenderer(BlockEntityRenderDispatcher rendererDispatcherIn) {
-		super(rendererDispatcherIn);
-
-	}
-
-	private void add(IVertexBuilder renderer, MatrixStack stack, float x, float y, float z, float u, float v, int combinedLight, int combinedOverlay, float alpha) {
-		renderer.vertex(stack.getLast().getMatrix(), x, y, z).color(1.0f, 1.0f, 1.0f, alpha).uv(u, v)
-				// .lightmap(0, 240)
-				.lightmap(combinedLight).overlay(combinedOverlay).normal(0, 0, 1).endVertex();
-	}
-
-	@SuppressWarnings("deprecation")
 	@Override
-	public void render(T tileEntityIn, float partialTicks, MatrixStack matrixStack, MultiBufferSource buffer, int combinedLight, int combinedOverlay) {
-		boolean didRender = false;
-		if (mc == null)
-			mc = Minecraft.getInstance();
-		if (font == null)
-			font = mc.font;
+	public State createRenderState() {
+		return new State();
+	}
 
-		final TileEntityBarrel tile = (TileEntityBarrel) tileEntityIn;
-		if (tile == null)
-			return;
-		final ItemStack stack = tile == null ? ItemStack.EMPTY : tile.slot;
+	@Override
+	public void extractRenderState(TileEntityBarrel tile, State state, float partialTicks, Vec3 cameraPosition, ModelFeatureRenderer.@Nullable CrumblingOverlay breakProgress) {
+		BlockEntityRenderer.super.extractRenderState(tile, state, partialTicks, cameraPosition, breakProgress);
+		state.visible = false;
+		state.item.clear();
+		state.isMap = false;
 
+		final ItemStack stack = tile.slot == null ? ItemStack.EMPTY : tile.slot;
 		if (stack.isEmpty() && !tile.locked)
 			return;
 
-		final Player	player		= mc.player;
-		final BlockPos		blockPos	= tile.getBlockPos().add(.5, .5, .5);
-		final double		distance	= Math.sqrt(blockPos.distSqr(player.blockPosition()));
-
-		if (distance > renderDistance)
+		final double distance = Math.sqrt(Vec3.atCenterOf(tile.getBlockPos()).distanceToSqr(cameraPosition));
+		if (distance > RENDER_DISTANCE)
 			return;
 
-		final Direction dir = tile.getDir();// .getBlockState().get(BlockBarrel.FACING);
-
-		switch (dir) {
-		case NORTH:
-			this.rotation = NORTH;
-			break;
-		case WEST:
-			this.rotation = WEST;
-			break;
-		case SOUTH:
-			this.rotation = SOUTH;
-			break;
-		case EAST:
-			this.rotation = EAST;
-			break;
-		default:
-			break;
-		}
-
-		final boolean stackEmpty = stack.isEmpty();
-
-		matrixStack.translate(.5f, .5f, 0.5f);
-		matrixStack.rotate(this.rotation);
-		matrixStack.translate(0, 0, -0.45f);
-		matrixStack.scale(.55f, .55f, .01f);
-		matrixStack.pushPose();
-
-		float alpha = 1.0f;
-		if (distance > renderDistance - 5f)
-			alpha = Math.max(1f - (float) ((distance - (renderDistance - 5f)) / 6), 0.05f);
-
-		if (tile.locked && distance < renderDistance) {
-			matrixStack.rotate(SOUTH);
-			matrixStack.pushPose();
-			matrixStack.translate(0, -1.4f, 0f);
-			this.renderLock(matrixStack, combinedLight, combinedOverlay, buffer, alpha);
-			didRender = true;
-			matrixStack.popPose();
-
-		}
-
-		if (stackEmpty) {
-			matrixStack.popPose();
+		state.visible = true;
+		state.facing = tile.getDir();
+		state.locked = tile.locked;
+		state.empty = stack.isEmpty();
+		state.alpha = 1.0f;
+		if (distance > RENDER_DISTANCE - 5f)
+			state.alpha = Math.max(1f - (float) ((distance - (RENDER_DISTANCE - 5f)) / 6), 0.05f);
+		if (state.empty)
 			return;
 
+		final MapId mapId = stack.get(DataComponents.MAP_ID);
+		final MapItemSavedData mapData = mapId == null || tile.getLevel() == null ? null : MapItem.getSavedData(mapId, tile.getLevel());
+		if (mapData != null) {
+			Minecraft.getInstance().getMapRenderer().extractRenderState(mapId, mapData, state.map);
+			state.isMap = true;
+		} else
+			this.itemModelResolver.updateForTopItem(state.item, stack, ItemDisplayContext.GUI, tile.getLevel(), null, (int) tile.getBlockPos().asLong());
+
+		state.textAlpha = state.alpha;
+		if (Config.RENDERING.AlternativeRenderBarrel.get())
+			state.textAlpha = tile.textAlpha;
+		state.textTop = tile.getRenderTextTop();
+		state.textName = tile.getRenderTextItemNAme();
+	}
+
+	@Override
+	public void submit(State state, PoseStack poseStack, SubmitNodeCollector collector, CameraRenderState camera) {
+		if (!state.visible)
+			return;
+
+		poseStack.pushPose();
+		poseStack.translate(0.5f, 0.5f, 0.5f);
+		poseStack.rotateDegrees(Axis.YP, switch (state.facing) {
+		case WEST -> 90f;
+		case SOUTH -> 180f;
+		case EAST -> -90f;
+		default -> 0f;
+		});
+		poseStack.translate(0, 0, -0.45f);
+		poseStack.scale(0.55f, 0.55f, 0.01f);
+		poseStack.rotateDegrees(Axis.YP, 180f);
+
+		if (state.locked) {
+			poseStack.pushPose();
+			poseStack.translate(0, -1.4f, 0f);
+			this.submitLock(poseStack, collector, state.lightCoords, state.alpha);
+			poseStack.popPose();
 		}
 
-		if (!tile.locked)
-			matrixStack.rotate(SOUTH);
-
-		if (distance < renderDistance) {
-
-			final MapItemSavedData mapdata = MapItem.getMapData(stack, tile.getLevel());
-
-			if (mapdata != null) {
-
-				matrixStack.pushPose();
-				matrixStack.rotate(Vector3f.ZP.rotationDegrees(180.0F));
-				matrixStack.scale(0.0078125F, 0.0078125F, 0.0078125F);
-				matrixStack.translate(64f, -64f, 0);
-				matrixStack.rotate(SOUTH);
-				mc.gameRenderer.getMapRenderer().render(matrixStack, buffer, mapdata, true, combinedLight);
-				matrixStack.popPose();
-
-			} else {
-				RenderSystem._pushLightingAttributes();
-				renderFastItem(stack, matrixStack, buffer, combinedLight, combinedOverlay, Direction.NORTH, 0, alpha);
-				RenderSystem._popAttributes();
+		if (!state.empty) {
+			if (state.isMap) {
+				poseStack.pushPose();
+				poseStack.rotateDegrees(Axis.ZP, 180f);
+				poseStack.scale(0.0078125f, 0.0078125f, 0.0078125f);
+				poseStack.translate(64f, -64f, 0);
+				poseStack.rotateDegrees(Axis.YP, 180f);
+				final MapRenderer mapRenderer = Minecraft.getInstance().getMapRenderer();
+				mapRenderer.render(state.map, poseStack, collector, true, state.lightCoords);
+				poseStack.popPose();
+			} else if (!state.item.isEmpty()) {
+				poseStack.pushPose();
+				// flat item on the barrel front: flip the normal so it's lit from the front (as before)
+				poseStack.last().normal().scaling(1, -1, 1);
+				state.item.submit(poseStack, collector, state.lightCoords, OverlayTexture.NO_OVERLAY, 0);
+				poseStack.popPose();
 			}
-			didRender = true;
 
-			if (Config.RENDERING.AlternativeRenderBarrel.get() == true) {
-				alpha = tile.textAlpha;
-				if (alpha <= 0.01f) {
-					matrixStack.popPose();
-					return;
+			if (state.textAlpha > 0.01f) {
+				poseStack.pushPose();
+				final int color = ((int) (255 * state.textAlpha) << 24) | 0xFFFFFF;
+
+				poseStack.pushPose();
+				poseStack.rotateDegrees(Axis.YP, 180f);
+				poseStack.rotateDegrees(Axis.ZP, 180f);
+				poseStack.translate(0.0f, -0.82f, -5.2f);
+				poseStack.scale(0.02f, 0.02f, 1);
+				this.submitText(poseStack, collector, state.textTop, color, state.lightCoords);
+				poseStack.popPose();
+
+				poseStack.translate(0, -1.4f, 0f);
+
+				if (state.textName != null) {
+					poseStack.pushPose();
+					final int width = this.font.width(state.textName);
+					poseStack.translate(0.0f, 0.71f, 5.2f);
+					final float scale = Math.min(1.5f / (width + 10), 0.02f);
+					poseStack.rotateDegrees(Axis.YP, 180f);
+					poseStack.rotateDegrees(Axis.ZP, 180f);
+					poseStack.scale(scale, scale, 1);
+					poseStack.translate(0, -(scale * 200f), 0);
+					this.submitText(poseStack, collector, state.textName, color, state.lightCoords);
+					poseStack.popPose();
 				}
+				poseStack.popPose();
 			}
-
-			final Consumer<MultiBufferSource> finish = (MultiBufferSource buf) -> {
-				if (buf instanceof MultiBufferSource.Impl)
-					((MultiBufferSource.Impl) buf).end();
-			};
-
-			try {
-
-				final MultiBufferSource.Impl irendertypebuffer$impl = MultiBufferSource.immediateWithBuffers(Tesselator.getInstance().getBuffer());
-				didRender = true;
-				String	text		= tile.getRenderTextTop();
-				int		stringWidth	= font.width(text);
-				matrixStack.pushPose();
-				matrixStack.rotate(SOUTH);
-				matrixStack.rotate(ZROT);
-				matrixStack.translate(0.0f, -.82F, -5.2f);
-				matrixStack.scale(0.02F, 0.02F, 1);
-
-				this.renderFloatingText(text, stringWidth, null, 0, matrixStack, irendertypebuffer$impl, combinedLight, Direction.DOWN, alpha);
-
-				matrixStack.popPose();
-
-				matrixStack.translate(0, -1.4f, 0f);
-
-				matrixStack.pushPose();
-				text = tile.getRenderTextItemNAme();
-				stringWidth = font.width(text);
-				matrixStack.translate(0.0f, .71F, 5.2f);
-				final float scale = Math.min(1.5F / (stringWidth + 10), 0.02F);
-				matrixStack.rotate(SOUTH);
-				matrixStack.rotate(ZROT);
-				matrixStack.scale(scale, scale, 1);
-				matrixStack.translate(0, -(scale * 200f), 0);
-				this.renderFloatingText(text, stringWidth, null, 0, matrixStack, irendertypebuffer$impl, combinedLight, Direction.DOWN, alpha);
-
-				matrixStack.popPose();
-
-				irendertypebuffer$impl.end();
-				finish.accept(buffer);
-			} catch (final Exception e) {
-			}
-
 		}
-
-		matrixStack.popPose();
-		if (didRender) {
-
-		}
+		poseStack.popPose();
 	}
 
-	@SuppressWarnings("deprecation")
-	private void renderLock(MatrixStack matrix, int combinedLight, int combinedOverlay, MultiBufferSource buffer, float alpha) {
-		// matrix.pushPose();
-
-		if (this.textureAtlas == null) {
-			this.textureAtlas = mc.getTextureAtlas(TextureAtlas.LOCATION_BLOCKS);
-			sprite = this.textureAtlas.map(lockIcon);
-		}
-		final Consumer<MultiBufferSource> finish = (MultiBufferSource buf) -> {
-			if (buf instanceof MultiBufferSource.Impl)
-				((MultiBufferSource.Impl) buf).end();
-		};
-
-		try {
-			finish.accept(buffer);
-
-			matrix.translate(0.6, 2.04F, 4.9f);
-			matrix.scale(.2f, .2f, .2f);
-
-			final IVertexBuilder builder = buffer.getBuffer(RenderType.cutout());
-
-			this.add(builder, matrix, 0, 0, 1, sprite.getU1(), sprite.getV1(), combinedLight, combinedOverlay, alpha);
-			this.add(builder, matrix, 1, 0, 1, sprite.getU0(), sprite.getV1(), combinedLight, combinedOverlay, alpha);
-			this.add(builder, matrix, 1, 1, 1, sprite.getU0(), sprite.getV0(), combinedLight, combinedOverlay, alpha);
-			this.add(builder, matrix, 0, 1, 1, sprite.getU1(), sprite.getV0(), combinedLight, combinedOverlay, alpha);
-
-			finish.accept(buffer);
-		} catch (final Exception e) {
-		}
-		// matrix.popPose();
-	}
-
-	private void renderFloatingText(String text, float stringWidth, BlockState state, int slot, MatrixStack matrix, MultiBufferSource buffer, int combinedLight, Direction side, float alpha) {
+	private void submitText(PoseStack poseStack, SubmitNodeCollector collector, @Nullable String text, int color, int light) {
 		if (text == null || text.isEmpty())
 			return;
-
-		// int textWidth = font.width(text);
-		final int color = (int) (255 * alpha) << 24 | 255 << 16 | 255 << 8 | 255;
-		font.drawInBatch(text, -stringWidth / 2f, 0.5f, color, false, matrix.getLast().getMatrix(), buffer, false, 0, combinedLight, false);
-
+		final float width = this.font.width(text);
+		collector.submitText(poseStack, -width / 2f, 0.5f, FormattedCharSequence.forward(text, Style.EMPTY), false, Font.DisplayMode.POLYGON_OFFSET, light, color, 0, 0);
 	}
 
+	private void submitLock(PoseStack poseStack, SubmitNodeCollector collector, int light, float alpha) {
+		poseStack.pushPose();
+		poseStack.translate(0.6f, 2.04f, 4.9f);
+		poseStack.scale(0.2f, 0.2f, 0.2f);
+		final int color = ((int) (255 * alpha) << 24) | 0xFFFFFF;
+		collector.submitCustomGeometry(poseStack, RenderTypes.entityTranslucent(LOCK_TEXTURE), (pose, buffer) -> {
+			vertex(buffer, pose, 0, 0, 1, 1, 1, color, light);
+			vertex(buffer, pose, 1, 0, 1, 0, 1, color, light);
+			vertex(buffer, pose, 1, 1, 1, 0, 0, color, light);
+			vertex(buffer, pose, 0, 1, 1, 1, 0, color, light);
+		});
+		poseStack.popPose();
+	}
+
+	static void vertex(com.mojang.blaze3d.vertex.VertexConsumer buffer, PoseStack.Pose pose, float x, float y, float z, float u, float v, int color, int light) {
+		buffer.addVertex(pose, x, y, z).setColor(color).setUv(u, v).setOverlay(OverlayTexture.NO_OVERLAY).setLight(light).setNormal(pose, 0, 0, 1);
+	}
+
+	public static class State extends BlockEntityRenderState {
+		public boolean						visible;
+		public Direction					facing	= Direction.NORTH;
+		public boolean						locked;
+		public boolean						empty;
+		public float						alpha;
+		public float						textAlpha;
+		public boolean						isMap;
+		public final MapRenderState			map		= new MapRenderState();
+		public final ItemStackRenderState	item	= new ItemStackRenderState();
+		public @Nullable String				textTop;
+		public @Nullable String				textName;
+	}
 }

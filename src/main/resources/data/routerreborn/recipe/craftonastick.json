@@ -1,0 +1,15 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    " i",
+    "c "
+  ],
+  "key": {
+    "i": "minecraft:crafting_table",
+    "c": "minecraft:stick"
+  },
+  "result": {
+    "id": "routerreborn:craftonstick"
+  }
+}

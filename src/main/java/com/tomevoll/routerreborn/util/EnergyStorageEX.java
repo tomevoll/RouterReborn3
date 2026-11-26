@@ -1,8 +1,10 @@
 package com.tomevoll.routerreborn.util;
 
-import net.minecraft.nbt.CompoundTag;
+import net.minecraft.world.level.storage.ValueInput;
+import net.minecraft.world.level.storage.ValueOutput;
 import net.minecraftforge.energy.EnergyStorage;
 
+/** Forge energy storage with unchecked setters (machines / GUI sync) and save/load under "energyStorage". */
 public class EnergyStorageEX extends EnergyStorage {
 
 	public EnergyStorageEX(int capacity) {
@@ -22,19 +24,11 @@ public class EnergyStorageEX extends EnergyStorage {
 	}
 
 	public void addEnergyUnchecked(int amount) {
-		this.energy = this.energy + amount;
-		if (this.energy > this.capacity)
-			this.energy = this.capacity;
+		this.energy = Math.min(this.capacity, this.energy + amount);
 	}
 
-	public void readNBT(CompoundTag compound) {
-		if (compound.contains("energyStorage")) {
-			final CompoundTag en = compound.getCompound("energyStorage");
-			this.energy = en.getInt("energy");
-			this.capacity = en.getInt("capacity");
-			this.maxExtract = en.getInt("maxExtract");
-			this.maxReceive = en.getInt("maxReceive");
-		}
+	public void useEnergyUnchecked(int amount) {
+		this.energy = Math.max(0, this.energy - amount);
 	}
 
 	public void setCapacityUnchecked(int val) {
@@ -45,19 +39,20 @@ public class EnergyStorageEX extends EnergyStorage {
 		this.energy = rf;
 	}
 
-	public void useEnergyUnchecked(int amount) {
-		this.energy = this.energy - amount;
-		if (this.energy < 0)
-			this.energy = 0;
+	public void readNBT(ValueInput in) {
+		in.child("energyStorage").ifPresent(en -> {
+			this.energy = en.getIntOr("energy", this.energy);
+			this.capacity = en.getIntOr("capacity", this.capacity);
+			this.maxExtract = en.getIntOr("maxExtract", this.maxExtract);
+			this.maxReceive = en.getIntOr("maxReceive", this.maxReceive);
+		});
 	}
 
-	public CompoundTag fillDefaultJigsawNBT(CompoundTag compound) {
-		final CompoundTag en = new CompoundTag();
+	public void writeNBT(ValueOutput out) {
+		final ValueOutput en = out.child("energyStorage");
 		en.putInt("energy", this.energy);
 		en.putInt("capacity", this.capacity);
 		en.putInt("maxExtract", this.maxExtract);
 		en.putInt("maxReceive", this.maxReceive);
-		compound.put("energyStorage", en);
-		return compound;
 	}
 }

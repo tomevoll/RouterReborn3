@@ -2,10 +2,10 @@
 	"credit": "Made with Blockbench",
 	"texture_size": [64, 64],
 	"textures": {
-		"3": "routerreborn:blocks/router/corners",
-		"4": "routerreborn:blocks/router/bottom",
-		"5": "routerreborn:blocks/barrelcenter",
-		"particle": "routerreborn:blocks/router/bottom"
+		"3": "routerreborn:block/router/corners",
+		"4": "routerreborn:block/router/bottom",
+		"5": "routerreborn:block/barrelcenter",
+		"particle": "routerreborn:block/router/bottom"
 	},
 	"elements": [
 		{

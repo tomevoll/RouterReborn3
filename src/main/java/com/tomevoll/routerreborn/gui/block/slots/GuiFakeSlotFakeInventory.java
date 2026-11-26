@@ -1,172 +1,132 @@
 package com.tomevoll.routerreborn.gui.block.slots;
 
 import com.tomevoll.routerreborn.gui.block.IFakeInventory;
+import com.tomevoll.routerreborn.gui.framework.ModuleSlot;
 
+import net.minecraft.world.Container;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 
-public class GuiFakeSlotFakeInventory extends GuiSlot {
-	/*
-	 * private void increaseStack(int amount) { ItemStack me = this.getItem(); if (me != null) { int s = me.getCount() + amount; me.setCount(s <= me.getMaxStackSize() ? s : me.getMaxStackSize()); set(me.copy()); } }
-	 */
-	public static boolean isStacksEqual(ItemStack stackIn1, ItemStack stackIn2, boolean ignoreSize) {
-		if (stackIn1.isEmpty() && stackIn2.isEmpty())
+/**
+ * Slot backed by one side of an {@link IFakeInventory} (filter slots, the router's in/out slot...). Only accepts the
+ * same item as already in the slot (or anything when empty); taking from it clears the whole slot.
+ */
+public class GuiFakeSlotFakeInventory extends ModuleSlot {
+	public static boolean isStacksEqual(ItemStack a, ItemStack b, boolean ignoreSize) {
+		if (a.isEmpty() && b.isEmpty())
 			return true;
-		if (stackIn1.isEmpty() || stackIn2.isEmpty())
+		if (a.isEmpty() || b.isEmpty())
 			return false;
-		if (ignoreSize)
-			return ItemStack.matches(stackIn1.copy().split(1), stackIn2.copy().split(1));
-		else
-			return ItemStack.matches(stackIn1.copy(), stackIn2.copy());
-
+		return ignoreSize ? ItemStack.isSameItemSameComponents(a, b) : ItemStack.matches(a, b);
 	}
 
-	/**
-	 * The inventory we want to extract a slot from.
-	 */
-	public final IFakeInventory	inventory;
-	private int					side	= -1;
-	/**
-	 * The index of the slot in the inventory.
-	 */
-	private final int			slotIndex;
+	public final IFakeInventory inventory;
 
-	/**
-	 * the id of the slot(also the index in the inventory arraylist)
-	 */
-	public int					slotNumber;
-
-	public GuiFakeSlotFakeInventory(IFakeInventory inventoryIn, int index, int xPosition, int yPosition, int side) {
-		super(null, index, xPosition, yPosition);
-		this.inventory = inventoryIn;
-		this.slot = index;
-		this.direction = side;
+	public GuiFakeSlotFakeInventory(IFakeInventory inventory, int index, int x, int y, int side) {
+		super(new SideContainer(inventory, side), index, x, y);
+		this.inventory = inventory;
 	}
 
-	/**
-	 * Return whether this slot's stack can be taken from this slot.
-	 */
-	@Override
-	public boolean mayPickup(Player playerIn) {
-
-		return true; // this.isVisible();
-	}
-
-	/**
-	 * Decrease the size of the stack in slot (first int arg) by the amount of the second int arg. Returns the new stack.
-	 */
-	@Override
-	public ItemStack decrStackSize(int amount) {
-		return this.inventory.decrStackSize(this.slot, amount, this.direction);
-
-		// return null;
-	}
-
-	/**
-	 * Returns if this slot contains a stack.
-	 */
-	@Override
-	public boolean hasItem() {
-		return !this.getItem().isEmpty();
+	public int getSide() {
+		return ((SideContainer) this.container).side;
 	}
 
 	@Override
-	public int getMaxStackSize(ItemStack stack) {
-		return this.getMaxStackSize();
+	public boolean mayPlace(ItemStack stack) {
+		if (!this.isActive())
+			return false;
+		final ItemStack its = this.getItem();
+		return isStacksEqual(stack, its, true) || its.isEmpty();
 	}
 
-	/**
-	 * Retrieves the index in the inventory for this slot, this value should typically not be used, but can be useful for some occasions.
-	 *
-	 * @return Index in associated inventory for this slot.
-	 */
 	@Override
-	public int getFilterFlag() {
-		/** The index of the slot in the inventory. */
-		return this.slot;
+	public boolean mayPickup(Player player) {
+		return this.isActive();
 	}
 
-	/**
-	 * Returns the maximum stack size for a given slot (usually the same as getMaxStackSize(), but 1 in the case of armor slots)
-	 */
 	@Override
 	public int getMaxStackSize() {
 		return 64;
 	}
 
-	/**
-	 * Helper fnct to get the stack in the slot.
-	 */
 	@Override
-	public ItemStack getItem() {
-		return this.inventory.getItem(this.slot, this.direction);
+	public int getMaxStackSize(ItemStack stack) {
+		return 64;
 	}
 
-	/**
-	 * returns true if the slot exists in the given inventory and location
-	 */
+	@Override
+	public void onTake(Player player, ItemStack stack) {
+		this.inventory.setItem(this.getContainerSlot(), ItemStack.EMPTY, this.getSide());
+		super.onTake(player, stack);
+	}
+
 	public boolean isHere(IFakeInventory inv, int slotIn) {
-		return inv == this.inventory && slotIn == this.slot;
+		return inv == this.inventory && slotIn == this.getContainerSlot();
 	}
 
-	@Override
-	public boolean mayPlace(ItemStack stack) {
-		final ItemStack its = this.getItem();
+	/** Adapts one side of an {@link IFakeInventory} to a vanilla {@link Container}. */
+	private static final class SideContainer implements Container {
+		final IFakeInventory	inv;
+		final int				side;
 
-		// if(!this.isVisible()) return false;
+		SideContainer(IFakeInventory inv, int side) {
+			this.inv = inv;
+			this.side = side;
+		}
 
-		/*
-		 * if (!its.isEmpty()) { if (isStacksEqual(stack, its, true)) if (!stack.isEmpty()) increaseStack(1);
-		 * 
-		 * } else { this.inventory.setItem(this.slot, stack.copy(), this.direction); }
-		 */
-		return (isStacksEqual(stack, its, true) || this.getItem().isEmpty());
+		@Override
+		public int getContainerSize() {
+			return this.inv.getContainerSize(this.side);
+		}
 
+		@Override
+		public boolean isEmpty() {
+			for (int i = 0; i < this.getContainerSize(); i++)
+				if (!this.getItem(i).isEmpty())
+					return false;
+			return true;
+		}
+
+		@Override
+		public ItemStack getItem(int slot) {
+			final ItemStack s = this.inv.getItem(slot, this.side);
+			return s == null ? ItemStack.EMPTY : s;
+		}
+
+		@Override
+		public ItemStack removeItem(int slot, int count) {
+			final ItemStack s = this.inv.decrStackSize(slot, count, this.side);
+			return s == null ? ItemStack.EMPTY : s;
+		}
+
+		@Override
+		public ItemStack removeItemNoUpdate(int slot) {
+			final ItemStack s = this.inv.removeItemNoUpdate(slot, this.side);
+			return s == null ? ItemStack.EMPTY : s;
+		}
+
+		@Override
+		public void setItem(int slot, ItemStack stack) {
+			this.inv.setItem(slot, stack, this.side);
+		}
+
+		@Override
+		public int getMaxStackSize() {
+			return 64;
+		}
+
+		@Override
+		public void setChanged() {
+			this.inv.setChanged(this.side);
+		}
+
+		@Override
+		public boolean stillValid(Player player) {
+			return true;
+		}
+
+		@Override
+		public void clearContent() {
+		}
 	}
-
-	@Override
-	protected void onCrafting(ItemStack stack) {
-
-	}
-
-	@Override
-	protected void onCrafting(ItemStack stack, int amount) {
-
-	}
-
-	@Override
-	public void onQuickCraft(ItemStack oldStackIn, ItemStack newStackIn) {
-		if (oldStackIn != null && newStackIn != null)
-			if (oldStackIn.getItem() == newStackIn.getItem()) {
-				final int i = newStackIn.getCount() - oldStackIn.getCount();
-
-				if (i > 0)
-					this.onCrafting(oldStackIn, i);
-			}
-	}
-
-	/**
-	 * Called when the stack in a Slot changes
-	 */
-	@Override
-	public void setChanged() {
-		this.inventory.setChanged(this.direction);
-	}
-
-	@Override
-	public ItemStack onTake(Player thePlayer, ItemStack stack) {
-		this.inventory.setItem(this.slot, ItemStack.EMPTY, this.direction);
-		return stack;
-	}
-
-	@Override
-	public void set(ItemStack stack) {
-
-		this.inventory.setItem(this.slot, stack, this.direction);
-	}
-
-	public void setSide(int side) {
-		this.direction = side;
-	}
-
 }

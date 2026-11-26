@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "minecraft:diamond",
+    "routerreborn:itemextractchest",
+    "minecraft:diamond"
+  ],
+  "result": {
+    "id": "routerreborn:itemextractadvchest"
+  }
+}

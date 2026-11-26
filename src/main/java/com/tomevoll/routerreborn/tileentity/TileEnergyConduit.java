@@ -1,32 +1,40 @@
 package com.tomevoll.routerreborn.tileentity;
 
+import java.util.List;
+
+import org.jspecify.annotations.Nullable;
+
 import com.tomevoll.routerreborn.ModBlocks;
 import com.tomevoll.routerreborn.cablenetwork.Grid;
 import com.tomevoll.routerreborn.cablenetwork.WorldGridHandler;
-import com.tomevoll.routerreborn.gui.block.container.GuiContainerBase;
 import com.tomevoll.routerreborn.gui.block.modules.IGuiRedstoneTile;
-import com.tomevoll.routerreborn.gui.block.modules.ModuleRedstoneClient;
-import com.tomevoll.routerreborn.gui.block.modules.ModuleRedstoneServer;
+import com.tomevoll.routerreborn.gui.block.modules.ModuleRedstone;
+import com.tomevoll.routerreborn.gui.framework.GuiModule;
 import com.tomevoll.routerreborn.iface.IEnergyWrapper;
 import com.tomevoll.routerreborn.util.EnergyFilter;
 
-import java.util.List;
-import java.util.Map;
-import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraftforge.common.capabilities.Capability;
+import net.minecraftforge.common.capabilities.ForgeCapabilities;
 import net.minecraftforge.common.util.LazyOptional;
-import net.minecraftforge.energy.CapabilityEnergy;
 import net.minecraftforge.energy.IEnergyStorage;
 
 public class TileEnergyConduit extends TileConduit implements IEnergyWrapper, IGuiRedstoneTile {
 
-	public TileEnergyConduit() {
-		super(ModBlocks.ENERGY_CONDUIT_TILE);
+	public static final Direction[]	dirs	= Direction.values();
+
+	/** Cached grid of this conduit's network, refreshed every second. */
+	private @Nullable Grid			net;
+
+	public TileEnergyConduit(BlockPos pos, BlockState state) {
+		super(ModBlocks.ENERGY_CONDUIT_TILE.get(), pos, state);
 		this._connection = new EnergyFilter[6];
 		for (int i = 0; i < 6; i++)
-			this._connection[i] = new EnergyFilter(Direction.values()[i], this);
+			this._connection[i] = new EnergyFilter(dirs[i], this);
 	}
 
 	@Override
@@ -36,12 +44,7 @@ public class TileEnergyConduit extends TileConduit implements IEnergyWrapper, IG
 
 	@Override
 	public boolean canReceive(Direction dir) {
-		return this._connection[dir.getIndex()].getConnectionType(false) == CONNECTOR_INPUT;
-	}
-
-	@Override
-	public ItemStack decrStackSize(int index, int count, int side) {
-		return null;
+		return this._connection[dir.ordinal()].getConnectionType(false) == CONNECTOR_INPUT;
 	}
 
 	@Override
@@ -53,13 +56,18 @@ public class TileEnergyConduit extends TileConduit implements IEnergyWrapper, IG
 		return 0;
 	}
 
-	@SuppressWarnings("unchecked")
 	@Override
-	public <T> LazyOptional<T> getCapability(Capability<T> cap, Direction side) {
-		if (!this.removed && side != null && cap == CapabilityEnergy.ENERGY)
-			return (LazyOptional<T>) ((EnergyFilter) this._connection[side.getIndex()]).energyCapability;
-
+	public <T> LazyOptional<T> getCapability(Capability<T> cap, @Nullable Direction side) {
+		if (!this.isRemoved() && side != null && cap == ForgeCapabilities.ENERGY)
+			return ((EnergyFilter) this._connection[side.ordinal()]).getEnergyCapability().cast();
 		return super.getCapability(cap, side);
+	}
+
+	@Override
+	public void setRemoved() {
+		super.setRemoved();
+		for (final var con : this._connection)
+			((EnergyFilter) con).invalidate();
 	}
 
 	@Override
@@ -67,15 +75,9 @@ public class TileEnergyConduit extends TileConduit implements IEnergyWrapper, IG
 		if (tile instanceof TileEnergyConduit)
 			return CONNECTOR_CABLE;
 
-		final LazyOptional<IEnergyStorage> cap = tile.getCapability(CapabilityEnergy.ENERGY, side);
-		if (cap.isPresent()) {
-			final IEnergyStorage handler = cap.orElse(null);
-
-			if (handler.canExtract())
-				return CONNECTOR_INPUT;
-			else
-				return CONNECTOR_OUTPUT;
-		}
+		final IEnergyStorage handler = tile.getCapability(ForgeCapabilities.ENERGY, side).orElse(null);
+		if (handler != null)
+			return handler.canExtract() ? CONNECTOR_INPUT : CONNECTOR_OUTPUT;
 
 		return CONNECTOR_NONE;
 	}
@@ -86,12 +88,11 @@ public class TileEnergyConduit extends TileConduit implements IEnergyWrapper, IG
 	}
 
 	@Override
-	public int getEnergyStored(Direction dir) {
-		return 0;
+	public void setDestroyFluid(boolean b) {
 	}
 
 	@Override
-	public int getMaxStackSize(int side) {
+	public int getEnergyStored(Direction dir) {
 		return 0;
 	}
 
@@ -102,46 +103,51 @@ public class TileEnergyConduit extends TileConduit implements IEnergyWrapper, IG
 
 	@Override
 	public int getRedstoneMode(Direction side) {
-		return this._connection[side.getIndex()].getRedstoneMode();
+		return this._connection[side.ordinal()].getRedstoneMode();
 	}
 
 	@Override
-	public int getContainerSize(int side) {
-		return 0;
+	public void setRedstoneMode(int mode, Direction side) {
+		this._connection[side.ordinal()].setRedstoneMode(mode);
+		this.setChanged();
 	}
 
 	@Override
-	public ItemStack getItem(int index, int side) {
-		return null;
+	public void RegisterRedstoneModes(ModuleRedstone module, Direction side) {
+		module.AddRedstoneMode("Ignore", REDSTONE_NONE);
+		module.AddRedstoneMode("Active High", REDSTONE_HIGH);
+		module.AddRedstoneMode("Active Low", REDSTONE_LOW);
 	}
 
 	@Override
-	public void setChanged(int side) {
+	protected void registerModules(List<GuiModule> modules, @Nullable Direction side, Player player) {
+		super.registerModules(modules, side, player);
+		if (side != null)
+			modules.add(new ModuleRedstone(this, side));
 	}
 
-	public static final Direction[] dirs = Direction.values();
+	private @Nullable IEnergyStorage outputStorage(int i) {
+		final EnergyFilter con = (EnergyFilter) this._connection[i];
+		if (con.getConnectionType(false) != CONNECTOR_OUTPUT || !this.checkRedstone(i))
+			return null;
+		final BlockEntity tile = con.getTile(this.worldPosition, i, this.level);
+		if (tile == null)
+			return null;
+		return tile.getCapability(ForgeCapabilities.ENERGY, dirs[i].getOpposite()).orElse(null);
+	}
 
+	/** Splits {@code amount} evenly over the output sides that accept energy. */
 	public int outputToAny(int amount, boolean simulate) {
-		int	maxEnergy	= 0;
-		int	count		= 0;
-		int	maxOut		= amount;
+		int maxEnergy = 0;
+		int count = 0;
 
 		for (int i = 0; i < this._connection.length; i++) {
-			EnergyFilter	con		= (EnergyFilter) this._connection[i];
-			BlockEntity		tile	= con.getTile(pos, i, world);			// this.level.getBlockEntity(this.worldPosition.add(Direction.values()[i].getNormal()));
-			if (con != null && tile != null && con.getConnectionType(false) == CONNECTOR_OUTPUT && this.checkRedstone(i)) {
-				final LazyOptional<IEnergyStorage>	storage	= tile.getCapability(CapabilityEnergy.ENERGY, dirs[i].getOpposite());
-				IEnergyStorage						stor	= null;
-
-				if (storage.isPresent())
-					stor = storage.resolve().get();
-
-				if (stor != null) {
-					final int tmp = stor.receiveEnergy(maxOut, true);
-					if (tmp > 0) {
-						count++;
-						maxEnergy += tmp;
-					}
+			final IEnergyStorage stor = this.outputStorage(i);
+			if (stor != null) {
+				final int tmp = stor.receiveEnergy(amount, true);
+				if (tmp > 0) {
+					count++;
+					maxEnergy += tmp;
 				}
 			}
 		}
@@ -151,162 +157,67 @@ public class TileEnergyConduit extends TileConduit implements IEnergyWrapper, IG
 
 		if (maxEnergy == 0)
 			return 0;
-		maxOut = Math.min(maxEnergy, amount) / count;
+		final int maxOut = Math.min(maxEnergy, amount) / count;
 		maxEnergy = 0;
-		count = 0;
 
 		for (int i = 0; i < this._connection.length; i++) {
-			EnergyFilter	con		= (EnergyFilter) this._connection[i];
-			BlockEntity		tile	= con.getTile(pos, i, world);			// this.level.getBlockEntity(this.worldPosition.add(Direction.values()[i].getNormal()));
-			if (con != null && tile != null && con.getConnectionType(false) == CONNECTOR_OUTPUT && this.checkRedstone(i)) {
-				final LazyOptional<IEnergyStorage>	storage	= tile.getCapability(CapabilityEnergy.ENERGY, dirs[i].getOpposite());
-				IEnergyStorage						stor	= null;
-
-				if (storage.isPresent())
-					stor = storage.resolve().get();
-
-				if (stor != null) {
-					final int tmp = stor.receiveEnergy(maxOut, false);
-					if (tmp > 0) {
-						count++;
-						maxEnergy += tmp;
-					}
-				}
-			}
+			final IEnergyStorage stor = this.outputStorage(i);
+			if (stor != null)
+				maxEnergy += Math.max(0, stor.receiveEnergy(maxOut, false));
 		}
 
 		return maxEnergy;
-
 	}
-
-	Map<String, Grid>	grid;
-	Grid				net;
 
 	@Override
 	public void invalidateNetwork() {
-		grid = null;
-		net = null;
+		this.net = null;
 		super.invalidateNetwork();
-
 	}
 
+	/** Energy pushed into an input side is split evenly over every output conduit of the network. */
 	@Override
 	public int receiveEnergy(int maxReceive, Direction dir, boolean simulate) {
-		if(net == null)
+		final Grid grid = this.net;
+		if (grid == null || this.level == null || this.level.isClientSide())
 			return 0;
-		
-		if (this.level.isClientSide)
+		if (!this.checkRedstone(dir.ordinal()) || maxReceive == 0)
 			return 0;
-
-		if (!this.checkRedstone(dir.getIndex()))
+		if (this._connection[dir.ordinal()].getConnectionType(false) != CONNECTOR_INPUT)
 			return 0;
-
-		if (maxReceive == 0)
-			return 0;
-		if (this._connection[dir.getIndex()].getConnectionType(false) != CONNECTOR_INPUT)
+		if (grid.output.isEmpty())
 			return 0;
 
-		if (this.getNetworkID() == null)
-			return 0;
+		final List<TileConduit> list = grid.output;
+		int count = 0;
+		int maxOut = 0;
 
-		if (net.output.size() == 0)
-			return 0;
-
-		List<TileConduit>	list		= net.output;
-		int					count		= 0;
-		int					maxOut		= 0;
-		int					maxEnergy	= maxReceive;
-
-		for (TileConduit entry : list) {
-			TileEnergyConduit	tmp	= (TileEnergyConduit) entry;
-
-			int					t	= tmp.outputToAny(maxEnergy, true);
+		for (final TileConduit entry : list) {
+			final int t = ((TileEnergyConduit) entry).outputToAny(maxReceive, true);
 			if (t > 0) {
 				count++;
 				maxOut += t;
 			}
-
 		}
 
 		if (simulate)
 			return Math.min(maxOut, maxReceive);
 
-		if (maxOut == 0 || maxEnergy == 0)
+		if (maxOut == 0)
 			return 0;
 
-		maxOut = Math.min(maxEnergy, maxOut) / count;
-		maxEnergy = 0;
-		for (final TileConduit entry : list) {
-			TileEnergyConduit	tmp	= (TileEnergyConduit) entry;
-
-			int					t	= tmp.outputToAny(maxOut, false);
-			if (t > 0) {
-				count++;
-				maxEnergy += t;
-			}
-
-		}
-		return maxEnergy;
-
-	}
-
-	@Override
-	public void registerClientModules(GuiContainerBase container, Direction dir) {
-		super.registerClientModules(container, dir);
-		container.registerModule(new ModuleRedstoneClient(this, dir));
-	}
-
-	@Override
-	public void RegisterRedstoneModes(ModuleRedstoneClient handler, Direction side) {
-		handler.AddRedstoneMode("Ignore", REDSTONE_NONE);
-		handler.AddRedstoneMode("Active High", REDSTONE_HIGH);
-		handler.AddRedstoneMode("Active Low", REDSTONE_LOW);
-
-	}
-
-	@Override
-	public void registerServerModules(GuiContainerBase container, Direction dir) {
-		super.registerServerModules(container, dir);
-		container.registerModule(new ModuleRedstoneServer(this, dir));
-	}
-
-	@Override
-	public ItemStack removeItemNoUpdate(int index, int side) {
-		return null;
-	}
-
-	@Override
-	public void setDestroyFluid(boolean b) {
-	}
-
-	@Override
-	public void setItem(int index, ItemStack stack, int side) {
+		maxOut = Math.min(maxReceive, maxOut) / count;
+		int sent = 0;
+		for (final TileConduit entry : list)
+			sent += Math.max(0, ((TileEnergyConduit) entry).outputToAny(maxOut, false));
+		return sent;
 	}
 
 	@Override
 	public void tick() {
-
 		super.tick();
-
-		if (hasWorld() && !world.isClientSide) {
-			if (world.getLevelData().getGameTime() % 20 == 0) {
-				if(grid == null)
-					grid = WorldGridHandler.getGrid(this.level);
-				if(grid != null)
-				{
-					if(this.ID != null)
-					if(net == null || !net.uuid.equals(this.ID))
-						net = grid.get(this.getNetworkID().toString());
-				}
-			}
-		}
-
+		if (this.level != null && !this.level.isClientSide() && this.level.getGameTime() % 20 == 0 && this.ID != null)
+			if (this.net == null || !this.net.uuid.equals(this.ID))
+				this.net = WorldGridHandler.getGrid(this.level).get(this.ID.toString());
 	}
-
-	@Override
-	public void setRedstoneMode(int mode, Direction side) {
-		this._connection[side.getIndex()].setRedstoneMode(mode);
-		this.setChanged();
-	}
-
 }

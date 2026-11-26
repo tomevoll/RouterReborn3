@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "lll",
+    "iwi",
+    "lll"
+  ],
+  "key": {
+    "i": "minecraft:ender_pearl",
+    "l": "#minecraft:logs",
+    "w": "#minecraft:planks"
+  },
+  "result": {
+    "id": "routerreborn:barrel_t3"
+  }
+}

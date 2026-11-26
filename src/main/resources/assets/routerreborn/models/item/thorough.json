@@ -1,6 +1,6 @@
 {
   "parent": "item/handheld",
   "textures": {
-    "layer0": "routerreborn:items/thorough"
+    "layer0": "routerreborn:item/thorough"
   }
 }

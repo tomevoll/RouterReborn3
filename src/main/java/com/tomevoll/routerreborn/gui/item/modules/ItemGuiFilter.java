@@ -1,32 +1,56 @@
 package com.tomevoll.routerreborn.gui.item.modules;
 
-import com.mojang.blaze3d.matrix.MatrixStack;
-import com.tomevoll.routerreborn.gui.item.ItemGuiModuleBase;
-import com.tomevoll.routerreborn.gui.item.container.ItemScreenBase;
-import com.tomevoll.routerreborn.gui.widget.GuiCheckbox;
-import com.tomevoll.routerreborn.network.NetworkHandler;
-import com.tomevoll.routerreborn.network.S01_GuiMessage;
+import com.tomevoll.routerreborn.gui.framework.GuiModule;
+import com.tomevoll.routerreborn.gui.framework.ItemModuleHost;
+import com.tomevoll.routerreborn.gui.framework.ModuleSetup;
+import com.tomevoll.routerreborn.gui.framework.Synced;
+import com.tomevoll.routerreborn.gui.framework.client.ModuleView;
+import com.tomevoll.routerreborn.gui.item.modules.client.ItemFilterView;
+import com.tomevoll.routerreborn.items.ItemChestUpgradeBase;
 
-public class ItemGuiFilter extends ItemGuiModuleBase {
-	ItemScreenBase base;
+import net.minecraft.world.item.ItemStack;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.api.distmarker.OnlyIn;
 
-	@Override
-	public void registerButtons(ItemScreenBase base, int left, int top) {
-		this.base = base;
-		final int topp = top + 3;
-		base.RegisterButton(new GuiCheckbox(left + 125, topp + 43, 10, 10, "BlackList", (button) -> {
-			boolean isBlack = base.getContainer().myItem.isBlackList(base.getContainer().myItemStack);
-			base.getContainer().myItem.setBlackList(!isBlack, base.getContainer().myItemStack);
-			isBlack = !isBlack;
-			((GuiCheckbox) button).selected = isBlack;
-			NetworkHandler.INSTANCE.sendToServer(new S01_GuiMessage(base.BLACKLIST_VALUE, isBlack ? 1 : 0, "filter"));
-		}, base.getContainer().myItem.isBlackList(base.getContainer().myItemStack)));
+/**
+ * Item GUI of the item filter / void upgrade: the 9 list slots and a blacklist checkbox. Settings are read from and
+ * written to the held upgrade stack.
+ */
+public class ItemGuiFilter extends GuiModule {
+	protected ItemModuleHost	host;
+	public Synced<Boolean>		blacklist;
+
+	public ItemGuiFilter(ItemStack icon) {
+		this("filter", icon);
+	}
+
+	protected ItemGuiFilter(String id, ItemStack icon) {
+		super(id, icon, null);
+		this.setTitle(icon.getHoverName());
+	}
+
+	protected ItemStack stack() {
+		return this.host.getStack();
+	}
+
+	/** The held upgrade item, or null if the player switched to something else. */
+	protected ItemChestUpgradeBase upgrade() {
+		return this.stack().getItem() instanceof ItemChestUpgradeBase u ? u : null;
 	}
 
 	@Override
-	public void renderBackground(MatrixStack matrixStack, float partialTicks, int mouseX, int mouseY) {
-		this.base.drawFilledRect(matrixStack, 122, 43, 46, 12, 0xff7d8c9d, 0xff7d8c9d);
-		this.base.drawFilledRect(matrixStack, 123, 44, 44, 10, 0xffa6a6a6, 0xffa6a6a6);
+	protected void setup(ModuleSetup s) {
+		this.host = (ItemModuleHost) s.host();
+		new ItemInventory(this::stack).addSlots(s);
+		this.blacklist = s.syncBool(() -> this.upgrade() != null && this.upgrade().isBlackList(this.stack()), v -> {
+			if (this.upgrade() != null)
+				this.upgrade().setBlackList(v, this.stack());
+		});
+	}
 
+	@Override
+	@OnlyIn(Dist.CLIENT)
+	public ModuleView createView() {
+		return new ItemFilterView(this);
 	}
 }

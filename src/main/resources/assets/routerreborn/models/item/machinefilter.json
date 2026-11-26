@@ -1,6 +1,6 @@
 {
   "parent": "item/handheld",
   "textures": {
-    "layer0": "routerreborn:items/machine_filter"
+    "layer0": "routerreborn:item/machine_filter"
   }
 }

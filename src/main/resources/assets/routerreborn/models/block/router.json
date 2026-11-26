@@ -954,9 +954,9 @@
     }
   ],
   "textures": {
-    "texture": "routerreborn:blocks/router/bottom",
-    "particle": "routerreborn:blocks/router/bottom",
-    "texture1": "routerreborn:blocks/router/routercolor"
+    "texture": "routerreborn:block/router/bottom",
+    "particle": "routerreborn:block/router/bottom",
+    "texture1": "routerreborn:block/router/routercolor"
   },
   "display": {
     "gui": {

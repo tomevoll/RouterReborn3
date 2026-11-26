@@ -1,177 +1,196 @@
 package com.tomevoll.routerreborn.items;
 
-import com.tomevoll.routerreborn.gui.item.ItemGuiModuleBase;
-import com.tomevoll.routerreborn.gui.item.modules.ItemInventory;
-import com.tomevoll.routerreborn.iface.IChestUpgrade;
-
 import java.util.ArrayList;
 import java.util.List;
-import java.util.UUID;
-import net.minecraft.world.item.TooltipFlag;
-import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.player.Player;
+import java.util.function.Consumer;
+
+import org.jspecify.annotations.Nullable;
+
+import com.tomevoll.routerreborn.gui.framework.GuiModule;
+import com.tomevoll.routerreborn.gui.framework.ItemModuleProvider;
+import com.tomevoll.routerreborn.gui.framework.ModularMenu;
+import com.tomevoll.routerreborn.iface.IChestUpgrade;
+import com.tomevoll.routerreborn.util.ItemNbt;
+
+import net.minecraft.core.NonNullList;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.Container;
-import net.minecraft.world.MenuProvider;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.ListTag;
-import net.minecraft.world.level.block.entity.BlockEntity;
-import net.minecraft.world.InteractionResultHolder;
-import net.minecraft.world.InteractionResult;
-import net.minecraft.world.InteractionHand;
-import net.minecraft.network.chat.Component;
-import net.minecraft.network.chat.TranslatableComponent;
+import net.minecraft.world.item.TooltipFlag;
+import net.minecraft.world.item.component.ItemContainerContents;
+import net.minecraft.world.item.component.TooltipDisplay;
 import net.minecraft.world.level.Level;
-import net.minecraftforge.api.distmarker.Dist;
-import net.minecraftforge.api.distmarker.OnlyIn;
-import net.minecraftforge.common.util.Constants;
-import net.minecraftforge.fml.network.NetworkHooks;
+import net.minecraft.world.level.block.entity.BlockEntity;
 
-public abstract class ItemChestUpgradeBase extends Item implements IChestUpgrade {
+/**
+ * Base of the special chest upgrades.
+ * <p>
+ * Settings live on the upgrade stack: the flags in {@code minecraft:custom_data} via {@link ItemNbt} (same keys as
+ * before: blacklist, ignoreMetadata, ignoreNBTdata, side) and the 9 filter/upgrade slots of the item GUI in
+ * {@code minecraft:container} (decoded once by the game instead of on every filter check; the vanilla container
+ * tooltip is hidden, {@link #addInfo} lists them). Items with a GUI implement it as one {@link GuiModule}
+ * ({@link #createModule}).
+ */
+public abstract class ItemChestUpgradeBase extends Item implements IChestUpgrade, ItemModuleProvider {
 
-	protected boolean		blacklist		= false;
-	protected boolean		ignoreMetadata	= false;
-	protected boolean		ignoreNBTdata	= false;
-	private String			name;
-	protected ItemStack[]	slots			= new ItemStack[9];
-	protected String		uniqueID		= "";
+	public static final int		SLOTS			= 9;
+	public static final String	TAG_BLACKLIST	= "blacklist";
+	public static final String	TAG_IGNORE_META	= "ignoreMetadata";
+	public static final String	TAG_IGNORE_NBT	= "ignoreNBTdata";
+	public static final String	TAG_SIDE		= "side";
+	/** Side value meaning "the side the upgrade is installed on". */
+	public static final int		DEFAULT_SIDE	= 6;
 
 	public ItemChestUpgradeBase(Properties properties) {
-		super(properties.stacksTo(1));
-
+		super(properties.stacksTo(1).component(DataComponents.TOOLTIP_DISPLAY, TooltipDisplay.DEFAULT.withHidden(DataComponents.CONTAINER, true)));
 	}
 
-	public void addInfo(ItemStack item, Level worldIn, List<Component> lst, TooltipFlag flagIn, String space) {
-		CompoundTag tag = null;
-		if (item.getTag() != null) {
+	// ---- stored settings -------------------------------------------------------------------------------------
 
-			final List<ItemStack> filters = new ArrayList<ItemStack>();
+	/** The 9 slots of the item's GUI (filter items / nested upgrades); never null, entries never null. */
+	public static ItemStack[] getSlots(ItemStack stack) {
+		final NonNullList<ItemStack> l = NonNullList.withSize(SLOTS, ItemStack.EMPTY);
+		stack.getOrDefault(DataComponents.CONTAINER, ItemContainerContents.EMPTY).copyInto(l);
+		return l.toArray(new ItemStack[0]);
+	}
 
-			tag = item.getTag();
-			ItemStack[]	slots2			= null;
-			boolean		blacklist2		= false;
-			boolean		ignoreNBTdata2	= false;
-			boolean		ignoreMetadata2	= false;
+	public static void setSlots(ItemStack stack, List<ItemStack> slots) {
+		final ItemContainerContents c = ItemContainerContents.fromItems(slots);
+		if (c.equals(ItemContainerContents.EMPTY))
+			stack.remove(DataComponents.CONTAINER);
+		else
+			stack.set(DataComponents.CONTAINER, c);
+	}
 
-			if (tag != null) {
+	protected static boolean getFlag(ItemStack stack, String key) {
+		return ItemNbt.getOrEmpty(stack).getBooleanOr(key, false);
+	}
 
-				slots2 = new ItemStack[9];
+	protected static void setFlag(ItemStack stack, String key, boolean value) {
+		ItemNbt.update(stack, t -> t.putBoolean(key, value));
+	}
 
-				for (int i = 0; i < slots2.length; i++)
-					slots2[i] = ItemStack.EMPTY;
+	public boolean isBlackList(ItemStack myItemStack) {
+		return getFlag(myItemStack, TAG_BLACKLIST);
+	}
 
-				blacklist2 = tag.getBoolean("blacklist");
+	public void setBlackList(boolean value, ItemStack myItemStack) {
+		setFlag(myItemStack, TAG_BLACKLIST, value);
+	}
 
-				if (this instanceof ItemChestUpgradeItemFilterAdv) {
-					ignoreMetadata2 = tag.getBoolean("ignoreMetadata");
-					ignoreNBTdata2 = tag.getBoolean("ignoreNBTdata");
-				}
-				// Gets the custom taglist we write to this compound, if any
-				// 1.7.2 change to compound.getTagList("ItemInventory", Constants.NBT.TAG_COMPOUND);
-				final ListTag items = tag.getList("ItemInventory", Constants.NBT.TAG_COMPOUND);
+	public boolean getUseMeta(ItemStack myItemStack) {
+		return !getFlag(myItemStack, TAG_IGNORE_META);
+	}
 
-				for (int i = 0; i < items.size(); ++i) {
-					// 1.7.2 change to items.getCompoundTagAt(i)
-					final CompoundTag	item2	= items.getCompound(i);
-					final int			slot	= item2.getInt("iSlot");
+	public void setUseMeta(boolean value, ItemStack myItemStack) {
+		setFlag(myItemStack, TAG_IGNORE_META, !value);
+	}
 
-					// Just double-checking that the saved slot index is within our inventory array bounds
-					if (slot >= 0 && slot < slots2.length)
-						slots2[slot] = ItemStack.read(item2);
-				}
+	public boolean getUseNBT(ItemStack myItemStack) {
+		return !getFlag(myItemStack, TAG_IGNORE_NBT);
+	}
 
-				lst.add(new TranslatableComponent(space + "Mode: " + (blacklist2 == true ? "blacklist" : "whitelist")));
+	public void setUseNBT(boolean value, ItemStack myItemStack) {
+		setFlag(myItemStack, TAG_IGNORE_NBT, !value);
+	}
 
-				if (this instanceof ItemChestUpgradeItemFilterAdv) {
-					lst.add(new TranslatableComponent(space + "NBT: " + (ignoreNBTdata2 == true ? "ignore" : "use")));
-					lst.add(new TranslatableComponent(space + "Meta: " + (ignoreMetadata2 == true ? "ignore" : "use")));
-				}
-
-				lst.add(new TranslatableComponent(space + "Filter:"));
-
-				if (slots2 != null)
-					for (final ItemStack stack : slots2)
-						if (!stack.isEmpty())
-							if ((stack.getItem() instanceof ItemChestUpgradeItemFilterAdv) || (stack.getItem() instanceof ItemChestUpgradeItemFilter))
-								filters.add(stack);
-							else
-								lst.add(new TranslatableComponent(space + "     " + stack.getDisplayName().getString()));
-
-				if (filters.size() > 0)
-					for (final ItemStack stack : filters)
-						if (stack.getItem() instanceof ItemChestUpgradeItemFilterAdv) {
-							lst.add(new TranslatableComponent(space + "     " + stack.getDisplayName().getString()));
-							((ItemChestUpgradeItemFilterAdv) stack.getItem()).addInfo(stack, worldIn, lst, flagIn, space + "      ");
-						} else if (stack.getItem() instanceof ItemChestUpgradeItemFilter) {
-							lst.add(new TranslatableComponent(space + "     " + stack.getDisplayName().getString()));
-							((ItemChestUpgradeItemFilter) stack.getItem()).addInfo(stack, worldIn, lst, flagIn, space + "      ");
-						}
-
-			}
+	/**
+	 * Does the filter stack match? "meta" is the damage value, "NBT" all other components (1.16 had damage in NBT
+	 * too, the old exact match compared both).
+	 */
+	protected static boolean matches(ItemStack filter, ItemStack stack, boolean useNbt, boolean useMeta) {
+		if (filter.getItem() != stack.getItem())
+			return false;
+		if (useNbt && useMeta)
+			return ItemStack.isSameItemSameComponents(filter, stack);
+		if (useNbt) {
+			if (filter.getDamageValue() == stack.getDamageValue())
+				return ItemStack.isSameItemSameComponents(filter, stack);
+			final ItemStack tmp = stack.copy();
+			tmp.setDamageValue(filter.getDamageValue());
+			return ItemStack.isSameItemSameComponents(filter, tmp);
 		}
+		return !useMeta || filter.getDamageValue() == stack.getDamageValue();
+	}
 
-		// super.appendHoverText(stack, worldIn, tooltip, flagIn);
+	// ---- GUI -------------------------------------------------------------------------------------------------
+
+	protected abstract boolean hasGui();
+
+	/** The GUI tab of this item (only called when {@link #hasGui()}). */
+	protected @Nullable GuiModule createModule(ItemStack stack) {
+		return null;
 	}
 
 	@Override
-	public void appendHoverText(ItemStack item, Level worldIn, List<Component> lst, TooltipFlag flagIn) {
-		this.addInfo(item, worldIn, lst, flagIn, "");
+	public void addModules(List<GuiModule> modules, ItemStack stack, InteractionHand hand, Player player) {
+		if (this.hasGui()) {
+			final GuiModule m = this.createModule(stack);
+			if (m != null)
+				modules.add(m);
+		}
 	}
+
+	@Override
+	public InteractionResult use(Level world, Player player, InteractionHand hand) {
+		if (!player.isShiftKeyDown() && this.hasGui()) {
+			if (player instanceof ServerPlayer sp)
+				ModularMenu.openForItem(sp, hand);
+			return InteractionResult.SUCCESS;
+		}
+		return InteractionResult.PASS;
+	}
+
+	// ---- tooltip ---------------------------------------------------------------------------------------------
+
+	@Override
+	@SuppressWarnings("deprecation")
+	public void appendHoverText(ItemStack stack, Item.TooltipContext context, TooltipDisplay display, Consumer<Component> builder, TooltipFlag flag) {
+		this.addInfo(stack, builder, "");
+	}
+
+	protected static boolean hasSettings(ItemStack item) {
+		return ItemNbt.get(item) != null || item.has(DataComponents.CONTAINER);
+	}
+
+	public void addInfo(ItemStack item, Consumer<Component> lst, String space) {
+		if (!hasSettings(item))
+			return;
+		final boolean adv = this instanceof ItemChestUpgradeItemFilterAdv;
+		lst.accept(Component.literal(space + "Mode: " + (this.isBlackList(item) ? "blacklist" : "whitelist")));
+		if (adv) {
+			lst.accept(Component.literal(space + "NBT: " + (this.getUseNBT(item) ? "use" : "ignore")));
+			lst.accept(Component.literal(space + "Meta: " + (this.getUseMeta(item) ? "use" : "ignore")));
+		}
+		lst.accept(Component.literal(space + "Filter:"));
+
+		final List<ItemStack> filters = new ArrayList<>();
+		for (final ItemStack stack : getSlots(item))
+			if (!stack.isEmpty())
+				if (stack.getItem() instanceof ItemChestUpgradeItemFilter)
+					filters.add(stack);
+				else
+					lst.accept(Component.literal(space + "     " + stack.getHoverName().getString()));
+
+		for (final ItemStack stack : filters) {
+			lst.accept(Component.literal(space + "     " + stack.getHoverName().getString()));
+			((ItemChestUpgradeItemFilter) stack.getItem()).addInfo(stack, lst, space + "      ");
+		}
+	}
+
+	// ---- IChestUpgrade ---------------------------------------------------------------------------------------
 
 	@Override
 	public abstract void doUpgradeUpdate(Level world, int side, ItemStack[] upgrades, Container chest, ItemStack myStack, BlockEntity[] inv);
 
 	@Override
-	public Component getDisplayName(ItemStack stack) {
-		return this.getName();
-	}
-
-	@Override
-	public Component getName() {
-		return new TranslatableComponent(this.name);
-	}
-
-	@Override
-	public int getUseDuration(ItemStack stack) {
-		return 1;
-	}
-
-	public boolean getUseMeta(ItemStack myItemStack) {
-		this.readFromNBT(myItemStack.getTag());
-		return !this.ignoreMetadata;
-	}
-
-	public boolean getUseNBT(ItemStack myItemStack) {
-		this.readFromNBT(myItemStack.getTag());
-		return !this.ignoreNBTdata;
-	}
-
-	@Override
-	@OnlyIn(Dist.CLIENT)
-	public boolean hasEffect(ItemStack stack) {
-		return false;
-	}
-
-	protected abstract boolean hasGui();
-
-	@Override
-	public void inventoryTick(ItemStack stack, Level worldIn, Entity entityIn, int itemSlot, boolean isSelected) {
-	}
-
-	public boolean isBlackList(ItemStack myItemStack) {
-		this.readFromNBT(myItemStack.getTag());
-		return this.blacklist;
-	}
-
-	@Override
 	public abstract boolean isBlackListItemOK(ItemStack itemStack, ItemStack myStack);
-
-	@Override
-	public boolean isComplex() {
-		return false;
-	}
 
 	@Override
 	public abstract boolean isFilter();
@@ -180,115 +199,7 @@ public abstract class ItemChestUpgradeBase extends Item implements IChestUpgrade
 	public abstract int isWhitelistItemOK(ItemStack itemStack, ItemStack myStack);
 
 	@Override
-	public InteractionResultHolder<ItemStack> use(Level world, Player player, InteractionHand hand) {
-		if (!world.isClientSide)
-			if (!player.isShiftKeyDown() && this.hasGui()) {
-				final MenuProvider in = new ItemInventory(player.getItemInHand(hand));
-
-				NetworkHooks.openGui((ServerPlayer) player, in, buf -> {
-					buf.writeBlockPos(player.blockPosition());
-					buf.writeItem(player.getItemInHand(hand));
-				});
-			}
-		return new InteractionResultHolder<ItemStack>(InteractionResult.SUCCESS, player.getItemInHand(hand));
-	}
-
-	public void readFromNBT(CompoundTag compound) {
-		this.slots = new ItemStack[9];
-		for (int i = 0; i < this.slots.length; i++)
-			this.slots[i] = ItemStack.EMPTY;
-
-		if (compound == null)
-			compound = new CompoundTag();
-		if ("".equals(this.token)) {
-			// try to read unique ID from NBT
-			this.token = compound.getString("uniqueID");
-			// if it's still "", assign a new one:
-			if ("".equals(this.token))
-				this.token = UUID.randomUUID().toString();
-		}
-		this.blacklist = compound.getBoolean("blacklist");
-		if (this instanceof ItemChestUpgradeItemFilterAdv) {
-			this.ignoreMetadata = compound.getBoolean("ignoreMetadata");
-			this.ignoreNBTdata = compound.getBoolean("ignoreNBTdata");
-		}
-
-		// Gets the custom taglist we wrote to this compound, if any
-		// 1.7.2 change to compound.getTagList("ItemInventory", Constants.NBT.TAG_COMPOUND);
-		final ListTag items = compound.getList("ItemInventory", Constants.NBT.TAG_COMPOUND);
-
-		for (int i = 0; i < items.size(); ++i) {
-			// 1.7.2 change to items.getCompoundTagAt(i)
-			final CompoundTag	item	= items.getCompound(i);
-			final int			slot	= item.getInt("iSlot");
-
-			// Just double-checking that the saved slot index is within our inventory array bounds
-			if (slot >= 0 && slot < this.slots.length)
-				this.slots[slot] = ItemStack.read(item);
-		}
-	}
-
-	public abstract ItemGuiModuleBase registerScreen();
-
-	public void setBlackList(boolean value, ItemStack myItemStack) {
-		this.readFromNBT(myItemStack.getTag());
-		this.blacklist = value;
-		myItemStack.setTag(this.save());
-	}
-
-	public void setName(String name) {
-		this.name = name;
-	}
-
-	public void setUseMeta(boolean value, ItemStack myItemStack) {
-		this.readFromNBT(myItemStack.getTag());
-		this.ignoreMetadata = !value;
-		myItemStack.setTag(this.save());
-	}
-
-	public void setUseNBT(boolean value, ItemStack myItemStack) {
-		this.readFromNBT(myItemStack.getTag());
-		this.ignoreNBTdata = !value;
-		myItemStack.setTag(this.save());
-	}
-
-	public abstract void setValue(int id, int value, ItemStack myStack, String senderModule);
-
-	@Override
 	public boolean shouldCauseReequipAnimation(ItemStack oldStack, ItemStack newStack, boolean slotChanged) {
 		return false;
 	}
-
-	public CompoundTag save() {
-		final CompoundTag tagcompound = new CompoundTag();
-
-		tagcompound.putString("uniqueID", this.token);
-
-		// Create a new NBT Tag List to store itemstacks as NBT Tags
-		final ListTag items = new ListTag();
-
-		for (int i = 0; i < this.slots.length; ++i)
-			// Only write stacks that contain items
-			if (this.slots[i] != null) {
-				// Make a new NBT Tag Compound to write the itemstack and slot index to
-				final CompoundTag item = new CompoundTag();
-				item.putInt("iSlot", i);
-				// Writes the itemstack in slot(i) to the Tag Compound we just made
-				this.slots[i].write(item);
-
-				// add the tag compound to our tag list
-				items.add(item);
-			}
-
-		tagcompound.put("ItemInventory", items);
-		tagcompound.putBoolean("blacklist", this.blacklist);
-		if (this instanceof ItemChestUpgradeItemFilterAdv) {
-			tagcompound.putBoolean("ignoreMetadata", this.ignoreMetadata);
-			tagcompound.putBoolean("ignoreNBTdata", this.ignoreNBTdata);
-		}
-
-		return tagcompound;
-
-	}
-
 }

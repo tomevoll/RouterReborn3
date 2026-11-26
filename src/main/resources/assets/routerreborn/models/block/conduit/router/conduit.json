@@ -6,6 +6,6 @@
     128
   ],
   "textures": {
-    "1": "routerreborn:blocks/conduit/routerconduit"
+    "1": "routerreborn:block/conduit/routerconduit"
   }
 }

@@ -6,7 +6,7 @@
     32
   ],
   "textures": {
-    "3": "routerreborn:blocks/conduit/routerconduitcore",
-    "particle": "routerreborn:blocks/conduit/routerconduitcore"
+    "3": "routerreborn:block/conduit/routerconduitcore",
+    "particle": "routerreborn:block/conduit/routerconduitcore"
   }
 }

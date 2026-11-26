@@ -5,22 +5,31 @@ import java.util.List;
 import com.tomevoll.routerreborn.iface.IEnergyWrapper;
 import com.tomevoll.routerreborn.tileentity.abstracttiles.AbstractConduitConnector;
 
-import net.minecraft.world.item.ItemStack;
 import net.minecraft.core.Direction;
+import net.minecraft.world.item.ItemStack;
 import net.minecraftforge.common.util.LazyOptional;
 import net.minecraftforge.energy.IEnergyStorage;
 
+/** Energy conduit side: exposes an {@link IEnergyStorage} for that face that forwards to the conduit. */
 public class EnergyFilter extends AbstractConduitConnector implements IEnergyStorage {
 
-	Direction									dir;
-	public final LazyOptional<IEnergyStorage>	energyCapability;
+	final Direction								dir;
+	private final LazyOptional<IEnergyStorage>	energyCapability;
 	private final IEnergyWrapper				wrapper;
 
 	public EnergyFilter(Direction dir, IEnergyWrapper energyTile) {
-		super();
 		this.wrapper = energyTile;
 		this.dir = dir;
 		this.energyCapability = LazyOptional.of(() -> this);
+	}
+
+	public LazyOptional<IEnergyStorage> getEnergyCapability() {
+		return this.energyCapability;
+	}
+
+	/** Called from the block entity's setRemoved(). */
+	public void invalidate() {
+		this.energyCapability.invalidate();
 	}
 
 	@Override
@@ -65,7 +74,7 @@ public class EnergyFilter extends AbstractConduitConnector implements IEnergySto
 
 	@Override
 	public ItemStack getSlot(int index) {
-		return null;
+		return ItemStack.EMPTY;
 	}
 
 	@Override
@@ -112,5 +121,4 @@ public class EnergyFilter extends AbstractConduitConnector implements IEnergySto
 	@Override
 	public void setWhiteList(boolean whiteList) {
 	}
-
 }

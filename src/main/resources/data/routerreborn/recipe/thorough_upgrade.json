@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "iSi",
+    "SSS",
+    "iSi"
+  ],
+  "key": {
+    "i": "minecraft:iron_ingot",
+    "S": "minecraft:soul_sand"
+  },
+  "result": {
+    "id": "routerreborn:thorough"
+  }
+}

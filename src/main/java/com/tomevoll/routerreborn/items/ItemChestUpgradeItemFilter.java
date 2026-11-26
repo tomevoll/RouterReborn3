@@ -1,23 +1,19 @@
 package com.tomevoll.routerreborn.items;
 
-import com.tomevoll.routerreborn.gui.item.ItemGuiModuleBase;
+import com.tomevoll.routerreborn.gui.framework.GuiModule;
 import com.tomevoll.routerreborn.gui.item.modules.ItemGuiFilter;
 import com.tomevoll.routerreborn.util.ChestUtil;
 
 import net.minecraft.world.Container;
-import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.entity.BlockEntity;
 
+/** White/blacklist filter for one chest side; the items in its 9 slots (exact match) are the list. */
 public class ItemChestUpgradeItemFilter extends ItemChestUpgradeBase {
-
-	private final int BLACKLIST_VALUE = 3;
 
 	public ItemChestUpgradeItemFilter(Properties properties) {
 		super(properties);
-		this.setName("item.routerreborn.itemfilterchest");
-
 	}
 
 	@Override
@@ -30,43 +26,45 @@ public class ItemChestUpgradeItemFilter extends ItemChestUpgradeBase {
 	}
 
 	@Override
+	protected GuiModule createModule(ItemStack stack) {
+		return new ItemGuiFilter(stack.copy());
+	}
+
+	/** Does an entry of this filter match the stack (uses the NBT/meta flags for the advanced filter)? */
+	protected boolean listMatches(ItemStack entry, ItemStack itemStack, ItemStack myStack) {
+		return matches(entry, itemStack, true, true);
+	}
+
+	private boolean anyMatch(ItemStack[] slots, ItemStack itemStack, ItemStack myStack) {
+		for (final ItemStack stack : slots)
+			if (!stack.isEmpty() && this.listMatches(stack, itemStack, myStack))
+				return true;
+		return false;
+	}
+
+	@Override
 	public boolean isBlackListItemOK(ItemStack itemStack, ItemStack myStack) {
-
-		this.readFromNBT(myStack.getTag());
-
-		if (!this.blacklist)
+		if (!this.isBlackList(myStack))
 			return true;
-
 		if (itemStack.isEmpty())
 			return false;
-		final boolean res = ChestUtil.checkBlackFilterInternal(itemStack, this.slots.clone());
+		final ItemStack[] slots = getSlots(myStack);
+		// nested filters first
+		if (!ChestUtil.checkBlackFilterInternal(itemStack, slots))
+			return false;
+		return !this.anyMatch(slots, itemStack, myStack);
+	}
 
-		if (!res)
-			return res;
-
-		this.readFromNBT(myStack.getTag());
-		if (this.slots.length == 0)
-			return true;
-		for (final ItemStack stack : this.slots)
-			if (!stack.isEmpty()) {
-				final Item t = stack.getItem();
-				if (t != null)
-					if (stack.getItem() == itemStack.getItem())
-						if (this instanceof ItemChestUpgradeItemFilterAdv) {
-							boolean nbt = true;
-							if (!this.ignoreNBTdata)
-								nbt = ItemStack.tagMatches(stack, itemStack);
-							boolean dmg = true;
-							if (!this.ignoreMetadata)
-								dmg = stack.getDamageValue() == itemStack.getDamageValue();
-
-							if (nbt == true && dmg == true)
-								return false;
-						} else if (ItemStack.tagMatches(stack, itemStack) && stack.getDamageValue() == itemStack.getDamageValue() && stack.getItem() == itemStack.getItem())
-							return false;
-			}
-
-		return true;
+	@Override
+	public int isWhitelistItemOK(ItemStack itemStack, ItemStack myStack) {
+		if (this.isBlackList(myStack))
+			return -1;
+		if (itemStack.isEmpty())
+			return 0;
+		final ItemStack[] slots = getSlots(myStack);
+		if (ChestUtil.checkWhiteFilterInternal(itemStack, slots) == 1)
+			return 1;
+		return this.anyMatch(slots, itemStack, myStack) ? 1 : 0;
 	}
 
 	@Override
@@ -74,71 +72,12 @@ public class ItemChestUpgradeItemFilter extends ItemChestUpgradeBase {
 		return true;
 	}
 
-	@Override
-	public int isWhitelistItemOK(ItemStack itemStack, ItemStack myStack) {
-
-		this.readFromNBT(myStack.getTag());
-
-		if (this.blacklist)
-			return -1;
-
-		if (itemStack.isEmpty())
-			return 0;
-		final int res = ChestUtil.checkWhiteFilterInternal(itemStack, this.slots.clone());
-
-		if (res == 1)
-			return 1;
-		this.readFromNBT(myStack.getTag());
-		if (this.slots.length == 0)
-			return 0;
-		for (final ItemStack stack : this.slots)
-			if (!stack.isEmpty()) {
-				final Item t = stack.getItem();
-				if (t != null)
-					if (stack.getItem() == itemStack.getItem())
-						if (this instanceof ItemChestUpgradeItemFilterAdv) {
-							boolean nbt = true;
-							if (!this.ignoreNBTdata)
-								nbt = ItemStack.tagMatches(stack, itemStack);
-							boolean dmg = true;
-							if (!this.ignoreMetadata)
-								dmg = stack.getDamageValue() == itemStack.getDamageValue();
-
-							if (nbt == true && dmg == true)
-								return 1;
-
-						} else if (ItemStack.tagMatches(stack, itemStack) && stack.getDamageValue() == itemStack.getDamageValue() && stack.getItem() == itemStack.getItem())
-							return 1;
-			}
-
-		return 0;
-
-	}
-
+	/**
+	 * Old code returned a field of the shared Item instance (whatever stack was read last); there is no stack here,
+	 * so this is always true. Nothing in the mod calls it.
+	 */
 	@Override
 	public boolean isWhiteListMode() {
-		return !this.blacklist;
+		return true;
 	}
-
-	@Override
-	public ItemGuiModuleBase registerScreen() {
-		return new ItemGuiFilter();
-	}
-
-	@Override
-	public void setValue(int id, int value, ItemStack myStack, String senderModule) {
-		if (senderModule.equalsIgnoreCase("filter")) {
-			this.readFromNBT(myStack.getTag());
-
-			switch (id) {
-			case BLACKLIST_VALUE:
-				this.blacklist = value == 1;
-				break;
-			default:
-				break;
-			}
-			myStack.setTag(this.save());
-		}
-	}
-
 }

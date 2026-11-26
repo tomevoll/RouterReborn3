@@ -1,0 +1,10 @@
+{
+  "model": {
+    "type": "minecraft:special",
+    "base": "routerreborn:item/specialchest",
+    "model": {
+      "type": "minecraft:chest",
+      "texture": "routerreborn:echest"
+    }
+  }
+}
