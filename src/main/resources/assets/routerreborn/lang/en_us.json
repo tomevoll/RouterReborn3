@@ -63,5 +63,8 @@
   "gui.routerreborn.side.east": "East",
   "gui.routerreborn.side.west": "West",
   "gui.routerreborn.side.up": "Top",
-  "gui.routerreborn.side.down": "Bottom"
+  "gui.routerreborn.side.down": "Bottom",
+  "gui.routerreborn.terminal.size": "Terminal size",
+  "gui.routerreborn.terminal.size.auto": "Auto: fill the window (%s rows)",
+  "gui.routerreborn.terminal.size.rows": "%s rows"
 }

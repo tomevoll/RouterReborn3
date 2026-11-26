@@ -48,7 +48,7 @@ public class ScreenGridBase extends AbstractRecipeBookScreen<ContainerGridBase> 
 	/** Storage rows shown, and how far (px) the panel grows upwards compared to the original 4 rows. */
 	private int									rows			= 4;
 	private int									extra			= 0;
-	private FlatButton							btnRows;
+	private TerminalSizeButton					btnRows;
 
 	private final RecipeBookComponent<?>		recipeBook;
 	private boolean								isScrolling;
@@ -105,10 +105,15 @@ public class ScreenGridBase extends AbstractRecipeBookScreen<ContainerGridBase> 
 		this.rebuildWidgets();
 	}
 
+	/** Vertical position of the GUI origin for the current row count (panel + tabs centred in the window). */
+	private int computeTop() {
+		return (this.height - (panelHeight() + TAB_H)) / 2 - (panelTop() - TAB_H);
+	}
+
 	@Override
 	protected void init() {
-		super.init();
-		// grid size: fixed from the client config, or as many rows as fit the window (AE2 style "auto")
+		// grid size first: fixed from the client config, or as many rows as fit the window (AE2 style "auto").
+		// super.init() places the recipe book button, which already needs the final layout.
 		final int mode = rowMode();
 		this.rows = mode > 0 ? mode : Mth.clamp((this.height - BASE_HEIGHT - 10) / 18, 3, 12);
 		this.extra = 18 * (this.rows - 4);
@@ -116,7 +121,8 @@ public class ScreenGridBase extends AbstractRecipeBookScreen<ContainerGridBase> 
 			this.menu.gridRows = this.rows;
 			this.menu.addGridSlots();
 		}
-		this.topPos = (this.height - (panelHeight() + TAB_H)) / 2 - (panelTop() - TAB_H);
+		super.init();
+		this.topPos = computeTop();
 		final String oldSearch = this.searchField != null ? this.searchField.getValue() : "";
 		this.searchField = new EditBox(this.font, this.leftPos + 81, this.topPos + panelTop() - 10, 88, 9, Component.translatable("itemGroup.search"));
 		this.searchField.setMaxLength(50);
@@ -132,9 +138,9 @@ public class ScreenGridBase extends AbstractRecipeBookScreen<ContainerGridBase> 
 		this.btnClear.allowTooltip(false);
 		this.addRenderableWidget(this.btnClear);
 
-		this.btnRows = new FlatButton(this.leftPos + 10, this.topPos + panelTop() - 11, 30, 10, -1, 0, mode > 0 ? mode + " rows" : "Auto (" + this.rows + ")",
-				b -> this.cycleRows());
-		this.btnRows.allowTooltip(false);
+		// settings toolbar on the left of the panel (AE2 style)
+		this.btnRows = new TerminalSizeButton(this.leftPos - 14, this.topPos + panelTop(), mode == 0, this.rows, this::cycleRows);
+		this.btnRows.visible = !this.recipeBook.isVisible();
 		this.addRenderableWidget(this.btnRows);
 
 		updateSearch(oldSearch.isEmpty());
@@ -142,15 +148,18 @@ public class ScreenGridBase extends AbstractRecipeBookScreen<ContainerGridBase> 
 
 	@Override
 	protected ScreenPosition getRecipeBookButtonPosition() {
-		return new ScreenPosition(this.leftPos + 5, this.topPos + 65);
+		// beside the 3x3 crafting grid (which starts at x 30, y 48)
+		return new ScreenPosition(this.leftPos + 7, computeTop() + 66);
 	}
 
 	@Override
 	protected void onRecipeBookButtonClick() {
 		this.searchField.setX(this.leftPos + 81);
 		this.btnClear.setX(this.leftPos + 85);
-		if (this.btnRows != null)
-			this.btnRows.setX(this.leftPos + 9);
+		if (this.btnRows != null) {
+			this.btnRows.setX(this.leftPos - 14);
+			this.btnRows.visible = !this.recipeBook.isVisible();
+		}
 	}
 
 	// ------------------------------------------------------------------ rendering
@@ -160,13 +169,11 @@ public class ScreenGridBase extends AbstractRecipeBookScreen<ContainerGridBase> 
 		super.extractBackground(g, mouseX, mouseY, partialTick);
 		final int l = this.leftPos, t = this.topPos;
 
-		// flip tabs on top of the panel: row-size button (left) and search box (right); drawn first so the panel
+		// search box flip tab on top of the panel; drawn first so the panel
 		// covers their bottom edge and they look attached
 		final int tabTop = t + panelTop() - TAB_H;
-		raised(g, this.btnRows.getX() - 3, tabTop, this.btnRows.getWidth() + 6, TAB_H + 2);
 		raised(g, this.searchField.getX() - 4, tabTop, this.searchField.getWidth() + 8, TAB_H + 2);
 		raised(g, l + 4, t + panelTop(), XSIZE - 8, panelHeight());
-		g.fill(this.btnRows.getX() - 3, t + panelTop() - 1, this.btnRows.getX() + this.btnRows.getWidth() + 3, t + panelTop() + 1, RAISED_FILL);
 		g.fill(this.searchField.getX() - 4, t + panelTop() - 1, this.searchField.getX() + this.searchField.getWidth() + 4, t + panelTop() + 1, RAISED_FILL);
 		// scrollbar strip on the right, merged with the main panel (no seam line between them)
 		final int stripH = 78 + this.extra;
