@@ -7,10 +7,12 @@ import com.tomevoll.routerreborn.cablenetwork.WorldGridHandler;
 import com.tomevoll.routerreborn.client.ClientSetup;
 import com.tomevoll.routerreborn.network.NetworkHandler;
 import com.tomevoll.routerreborn.tileentity.TileEntityRouter;
+import com.tomevoll.routerreborn.util.PulverizerRecipes;
 
 import net.minecraft.world.level.Level;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.event.level.BlockEvent;
+import net.minecraftforge.event.TagsUpdatedEvent;
 import net.minecraftforge.event.level.LevelEvent;
 import net.minecraftforge.fml.common.Mod;
 import net.minecraftforge.fml.config.ModConfig;
@@ -35,6 +37,7 @@ public final class RouterReborn {
 		BlockEvent.BreakEvent.BUS.addListener(RouterReborn::blockBreak);
 		BlockEvent.EntityPlaceEvent.BUS.addListener(RouterReborn::blockPlace);
 		LevelEvent.Unload.BUS.addListener(WorldGridHandler::worldUnload);
+		TagsUpdatedEvent.BUS.addListener(e -> PulverizerRecipes.clearCache());
 
 		if (FMLEnvironment.dist == Dist.CLIENT)
 			ClientSetup.init(modBus);

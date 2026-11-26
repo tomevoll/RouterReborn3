@@ -2,7 +2,18 @@ package com.tomevoll.routerreborn.util;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Predicate;
+
+import com.tomevoll.routerreborn.RouterReborn;
+
+import net.minecraft.core.Holder;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.Identifier;
+import net.minecraft.tags.TagKey;
 
 import net.minecraft.tags.ItemTags;
 import net.minecraft.world.item.Item;
@@ -10,8 +21,15 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 
 /**
- * Pulverizer recipes, from the 1.9 PulverizerRecipeMan, updated for 26.x items. Ores give double output (raw ores
- * instead of the old dust items, which no longer exist). Deepslate ore variants are included.
+ * Pulverizer recipes, from the 1.9 PulverizerRecipeMan, updated for 26.x.
+ * <ol>
+ * <li>Fixed recipes (stone, flowers, vanilla gem ores...) are checked first.</li>
+ * <li>Then metals are resolved dynamically through the common {@code c:} item tags (the 26.x replacement for the ore
+ * dictionary), so other mods' tin, silver, lead, osmium... work automatically: ore or raw material = 2 dust,
+ * ingot or gem = 1 dust, gem ore without a dust = 2 gems. Dusts come from {@code c:dusts/<metal>}; the mod ships
+ * iron, gold and copper dust itself.</li>
+ * </ol>
+ * Lookups are cached per item and the cache is cleared when tags reload.
  */
 public final class PulverizerRecipes {
 
@@ -37,13 +55,6 @@ public final class PulverizerRecipes {
 		// ores (double output)
 		add(Items.COAL_ORE, Items.COAL, 3, 0.2f);
 		add(Items.DEEPSLATE_COAL_ORE, Items.COAL, 3, 0.2f);
-		add(Items.IRON_ORE, Items.RAW_IRON, 2, 0.3f);
-		add(Items.DEEPSLATE_IRON_ORE, Items.RAW_IRON, 2, 0.3f);
-		add(Items.GOLD_ORE, Items.RAW_GOLD, 2, 0.5f);
-		add(Items.DEEPSLATE_GOLD_ORE, Items.RAW_GOLD, 2, 0.5f);
-		add(Items.NETHER_GOLD_ORE, Items.GOLD_NUGGET, 12, 0.3f);
-		add(Items.COPPER_ORE, Items.RAW_COPPER, 6, 0.3f);
-		add(Items.DEEPSLATE_COPPER_ORE, Items.RAW_COPPER, 6, 0.3f);
 		add(Items.DIAMOND_ORE, Items.DIAMOND, 2, 1f);
 		add(Items.DEEPSLATE_DIAMOND_ORE, Items.DIAMOND, 2, 1f);
 		add(Items.EMERALD_ORE, Items.EMERALD, 2, 1f);
@@ -93,11 +104,84 @@ public final class PulverizerRecipes {
 		RECIPES.add(new Recipe(s -> s.is(input), new ItemStack(output, count), xp));
 	}
 
+	private static final Map<Item, Optional<Recipe>> CACHE = new ConcurrentHashMap<>();
+
+	/** Called when tags are (re)loaded. */
+	public static void clearCache() {
+		CACHE.clear();
+	}
+
 	public static Recipe find(ItemStack stack) {
+		if (stack.isEmpty())
+			return null;
 		for (final Recipe r : RECIPES)
 			if (r.matches(stack))
 				return r;
+		return CACHE.computeIfAbsent(stack.getItem(), i -> Optional.ofNullable(fromTags(stack))).orElse(null);
+	}
+
+	/** Metal/gem recipes from the c: tags of the input item. */
+	private static Recipe fromTags(ItemStack stack) {
+		final List<TagKey<Item>> tags = stack.typeHolder().tags().filter(t -> t.location().getNamespace().equals("c")).toList();
+		// ores and raw materials first (double output), then ingots/gems (single dust)
+		for (final TagKey<Item> t : tags) {
+			final String path = t.location().getPath();
+			final String metal = suffix(path, "ores/");
+			if (metal != null) {
+				final Item dust = first("dusts/" + metal);
+				if (dust != null)
+					return single(stack, dust, 2, 0.3f);
+				final Item gem = first("gems/" + metal);
+				if (gem != null)
+					return single(stack, gem, 2, 0.5f);
+				final Item raw = first("raw_materials/" + metal);
+				if (raw != null)
+					return single(stack, raw, 2, 0.3f);
+			}
+			final String rawMetal = suffix(path, "raw_materials/");
+			if (rawMetal != null) {
+				final Item dust = first("dusts/" + rawMetal);
+				if (dust != null)
+					return single(stack, dust, 2, 0.3f);
+			}
+		}
+		for (final TagKey<Item> t : tags) {
+			final String path = t.location().getPath();
+			String metal = suffix(path, "ingots/");
+			if (metal == null)
+				metal = suffix(path, "gems/");
+			if (metal != null) {
+				final Item dust = first("dusts/" + metal);
+				if (dust != null && dust != stack.getItem())
+					return single(stack, dust, 1, 0.1f);
+			}
+		}
 		return null;
+	}
+
+	private static Recipe single(ItemStack input, Item out, int count, float xp) {
+		final Item in = input.getItem();
+		return new Recipe(s -> s.is(in), new ItemStack(out, count), xp);
+	}
+
+	private static String suffix(String path, String prefix) {
+		return path.startsWith(prefix) && path.length() > prefix.length() && path.indexOf('/', prefix.length()) < 0 ? path.substring(prefix.length()) : null;
+	}
+
+	/** First item in c:&lt;path&gt;, preferring this mod's and vanilla items over other mods'. */
+	private static Item first(String path) {
+		final TagKey<Item> key = TagKey.create(Registries.ITEM, Identifier.fromNamespaceAndPath("c", path));
+		Item best = null;
+		int bestRank = Integer.MAX_VALUE;
+		for (final Holder<Item> h : BuiltInRegistries.ITEM.getTagOrEmpty(key)) {
+			final String ns = BuiltInRegistries.ITEM.getKey(h.value()).getNamespace();
+			final int rank = ns.equals(RouterReborn.MODID) ? 0 : ns.equals("minecraft") ? 1 : 2;
+			if (rank < bestRank) {
+				best = h.value();
+				bestRank = rank;
+			}
+		}
+		return best;
 	}
 
 	public static boolean hasRecipe(ItemStack stack) {

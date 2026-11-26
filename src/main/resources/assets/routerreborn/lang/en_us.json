@@ -68,5 +68,8 @@
   "gui.routerreborn.terminal.size.auto": "Auto: fill the window (%s rows)",
   "gui.routerreborn.terminal.size.rows": "%s rows",
   "gui.routerreborn.terminal.search": "Search",
-  "block.routerreborn.pulverizer": "Electric Pulverizer"
+  "block.routerreborn.pulverizer": "Electric Pulverizer",
+  "item.routerreborn.iron_dust": "Iron Dust",
+  "item.routerreborn.gold_dust": "Gold Dust",
+  "item.routerreborn.copper_dust": "Copper Dust"
 }
