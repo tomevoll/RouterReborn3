@@ -4,9 +4,7 @@ import java.util.List;
 
 import org.jspecify.annotations.Nullable;
 
-import com.tomevoll.routerreborn.ModBlocks;
 import com.tomevoll.routerreborn.gui.block.modules.ISideConfigTile;
-import com.tomevoll.routerreborn.gui.block.modules.ModuleItemFilter;
 import com.tomevoll.routerreborn.gui.block.modules.ModuleSideConfig;
 import com.tomevoll.routerreborn.gui.framework.GuiModule;
 import com.tomevoll.routerreborn.util.ItemFilter;
@@ -31,7 +29,7 @@ import net.minecraftforge.items.ItemHandlerHelper;
  * <li>each face is None / Input / Output / Both; pipes and hoppers may only insert into the input slot through input
  * faces and only take from the output slot through output faces,</li>
  * <li>auto-input pulls items the machine can process from neighbouring inventories on input faces (filtered by the
- * item filter), auto-output pushes the output into neighbouring inventories on output faces.</li>
+ * item filter of the face it pulls through), auto-output pushes the output into neighbouring inventories on output faces.</li>
  * </ul>
  * Subclasses add their GUI tabs and then {@link #addIOModules(List)}.
  */
@@ -42,12 +40,17 @@ public abstract class AbstractIOMachine extends AbstractTileMachine implements I
 	protected final int[]		sideModes	= { BOTH, BOTH, BOTH, BOTH, BOTH, BOTH };
 	protected boolean			autoInput;
 	protected boolean			autoOutput;
-	/** Restricts what auto-input pulls in. Empty filter = anything the machine can process. */
-	protected final ItemFilter	filter		= new ItemFilter(false, false, true);
+	/**
+	 * One filter per face (indexed by {@link Direction#get3DDataValue()}): restricts what auto-input pulls in through that
+	 * face. Empty filter = anything the machine can process.
+	 */
+	protected final ItemFilter[]	filters		= new ItemFilter[6];
 
 	public AbstractIOMachine(BlockEntityType<?> type, BlockPos pos, BlockState state, @Nullable RecipeType<? extends AbstractCookingRecipe> recipeType, int slotSize,
 			int rfMaxTransfer, int rfStorage, ENERGY_TYPE rfType, int rfTick) {
 		super(type, pos, state, recipeType, slotSize, rfMaxTransfer, rfStorage, rfType, rfTick);
+		for (int i = 0; i < 6; i++)
+			this.filters[i] = new ItemFilter(false, false, true);
 	}
 
 	protected int inputSlot() {
@@ -58,10 +61,9 @@ public abstract class AbstractIOMachine extends AbstractTileMachine implements I
 		return 1;
 	}
 
-	/** Side configuration and item filter tabs. */
+	/** Side configuration tab (modes, per-face item filters, auto input/output). */
 	protected void addIOModules(List<GuiModule> modules) {
 		modules.add(new ModuleSideConfig(this, null));
-		modules.add(new ModuleItemFilter(new ItemStack(ModBlocks.ITEM_ITEMFILTER.get()), Direction.UP, false));
 	}
 
 	// ---- side configuration ----------------------------------------------------------------------------------
@@ -176,7 +178,7 @@ public abstract class AbstractIOMachine extends AbstractTileMachine implements I
 				continue;
 			for (int i = 0; i < h.getSlots(); i++) {
 				final ItemStack candidate = h.getStackInSlot(i);
-				if (candidate.isEmpty() || !this.filterAccepts(candidate) || !this.canPlaceItem(this.inputSlot(), candidate))
+				if (candidate.isEmpty() || !this.filterAccepts(d, candidate) || !this.canPlaceItem(this.inputSlot(), candidate))
 					continue;
 				final ItemStack input = this.slots.get(this.inputSlot());
 				if (!input.isEmpty() && !ItemStack.isSameItemSameComponents(input, candidate))
@@ -197,38 +199,52 @@ public abstract class AbstractIOMachine extends AbstractTileMachine implements I
 		}
 	}
 
-	private boolean filterAccepts(ItemStack stack) {
-		for (int i = 0; i < this.filter.getSlotCount(); i++)
-			if (!this.filter.getSlot(i).isEmpty())
-				return this.filter.checkFilter(stack);
+	private boolean filterAccepts(Direction face, ItemStack stack) {
+		final ItemFilter filter = this.filters[face.get3DDataValue()];
+		for (int i = 0; i < filter.getSlotCount(); i++)
+			if (!filter.getSlot(i).isEmpty())
+				return filter.checkFilter(stack);
 		return true; // empty filter: accept everything the machine can process
 	}
 
-	// ---- item filter tab (IFakeInventory: index 1..9 = filter slots, values 2/3/4 = meta/oredict/whitelist) --
+	public ItemFilter getFilter(Direction face) {
+		return this.filters[face.get3DDataValue()];
+	}
+
+	// ---- per-face filters for the side config tab -------------------------------------------------------------
+	// IFakeInventory with side = face index (Direction#get3DDataValue): index 1..9 = filter slots,
+	// values 2/3/4 = match components ("meta") / tags / whitelist
+
+	private @Nullable ItemFilter filterOf(int side) {
+		return side >= 0 && side < 6 ? this.filters[side] : null;
+	}
 
 	@Override
 	public int getContainerSize(int side) {
-		return this.filter.getSlotCount() + 1;
+		return this.filters[0].getSlotCount() + 1;
 	}
 
 	@Override
 	public ItemStack getItem(int index, int side) {
-		return index > 0 && index <= this.filter.getSlotCount() ? this.filter.getSlot(index - 1) : ItemStack.EMPTY;
+		final ItemFilter f = this.filterOf(side);
+		return f != null && index > 0 && index <= f.getSlotCount() ? f.getSlot(index - 1) : ItemStack.EMPTY;
 	}
 
 	@Override
 	public void setItem(int index, ItemStack stack, int side) {
-		if (index > 0 && index <= this.filter.getSlotCount()) {
-			this.filter.setSlot(index - 1, stack.copy());
+		final ItemFilter f = this.filterOf(side);
+		if (f != null && index > 0 && index <= f.getSlotCount()) {
+			f.setSlot(index - 1, stack.copy());
 			this.setChanged();
 		}
 	}
 
 	@Override
 	public ItemStack removeItemNoUpdate(int index, int side) {
-		if (index > 0 && index <= this.filter.getSlotCount()) {
-			final ItemStack ret = this.filter.getSlot(index - 1).copy();
-			this.filter.setSlot(index - 1, ItemStack.EMPTY);
+		final ItemFilter f = this.filterOf(side);
+		if (f != null && index > 0 && index <= f.getSlotCount()) {
+			final ItemStack ret = f.getSlot(index - 1).copy();
+			f.setSlot(index - 1, ItemStack.EMPTY);
 			this.setChanged();
 			return ret;
 		}
@@ -237,20 +253,26 @@ public abstract class AbstractIOMachine extends AbstractTileMachine implements I
 
 	@Override
 	public int getGuiValueOf(int par, int side) {
+		final ItemFilter f = this.filterOf(side);
+		if (f == null)
+			return 0;
 		return switch (par) {
-		case 2 -> this.filter.getUseMeta() ? 1 : 0;
-		case 3 -> this.filter.getUseOreDict() ? 1 : 0;
-		case 4 -> this.filter.getWhiteList() ? 1 : 0;
+		case 2 -> f.getUseMeta() ? 1 : 0;
+		case 3 -> f.getUseOreDict() ? 1 : 0;
+		case 4 -> f.getWhiteList() ? 1 : 0;
 		default -> 0;
 		};
 	}
 
 	@Override
 	public void setValue(int id, int value, int side) {
+		final ItemFilter f = this.filterOf(side);
+		if (f == null)
+			return;
 		switch (id) {
-		case 2 -> this.filter.setUseMeta(value == 1);
-		case 3 -> this.filter.setUseOreDict(value == 1);
-		case 4 -> this.filter.setWhiteList(value == 1);
+		case 2 -> f.setUseMeta(value == 1);
+		case 3 -> f.setUseOreDict(value == 1);
+		case 4 -> f.setWhiteList(value == 1);
 		default -> {
 		}
 		}
@@ -272,7 +294,17 @@ public abstract class AbstractIOMachine extends AbstractTileMachine implements I
 			this.sideModes[i] = modes != null && modes.length == 6 ? Math.floorMod(modes[i], MODES) : BOTH;
 		this.autoInput = in.getBooleanOr("autoInput", false);
 		this.autoOutput = in.getBooleanOr("autoOutput", false);
-		in.child("ioFilter").ifPresent(this.filter::load);
+		if (in.child("ioFilter0").isPresent()) {
+			for (int i = 0; i < 6; i++) {
+				final ItemFilter f = this.filters[i];
+				in.child("ioFilter" + i).ifPresent(f::load);
+			}
+		} else
+			// worlds from before per-face filters: the single filter applies to every face
+			in.child("ioFilter").ifPresent(old -> {
+				for (final ItemFilter f : this.filters)
+					f.load(old);
+			});
 	}
 
 	@Override
@@ -281,6 +313,7 @@ public abstract class AbstractIOMachine extends AbstractTileMachine implements I
 		out.putIntArray("sideModes", this.sideModes.clone());
 		out.putBoolean("autoInput", this.autoInput);
 		out.putBoolean("autoOutput", this.autoOutput);
-		this.filter.save(out.child("ioFilter"));
+		for (int i = 0; i < 6; i++)
+			this.filters[i].save(out.child("ioFilter" + i));
 	}
 }
