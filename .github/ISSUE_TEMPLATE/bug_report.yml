@@ -1,0 +1,70 @@
+name: Bug report
+description: Something in Router Reborn doesn't work, crashes or looks wrong.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting! Please fill in as much as you can; the versions and a log make bugs much faster to fix.
+  - type: input
+    id: mod-version
+    attributes:
+      label: Router Reborn version
+      description: From the jar name or the Mods screen.
+      placeholder: "26.3-2.0.0"
+    validations:
+      required: true
+  - type: input
+    id: mc-forge-version
+    attributes:
+      label: Minecraft and Forge version
+      placeholder: "Minecraft 26.3, Forge 26.3-66.1.9"
+    validations:
+      required: true
+  - type: dropdown
+    id: side
+    attributes:
+      label: Where does it happen?
+      options:
+        - Singleplayer
+        - Multiplayer (dedicated server)
+        - Multiplayer (LAN)
+        - Not sure
+    validations:
+      required: true
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: What went wrong, and what you expected to happen instead.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: Which blocks/items, how they are placed and configured, and what you did.
+      placeholder: |
+        1. Place an Item Router next to a chest
+        2. Insert an Eject Upgrade
+        3. ...
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Crash report or log
+      description: |
+        For a crash, attach or paste the file from `crash-reports/`. Otherwise `logs/latest.log` helps.
+        Large logs: upload to https://gist.github.com or https://mclo.gs and paste the link.
+      render: shell
+  - type: textarea
+    id: other-mods
+    attributes:
+      label: Other mods
+      description: Modpack name and version, or the other mods installed (especially ones that interact with items or energy).
+  - type: textarea
+    id: screenshots
+    attributes:
+      label: Screenshots
+      description: Drag images here if they help show the problem.
