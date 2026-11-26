@@ -117,10 +117,7 @@ public class GuiList extends AbstractWidget {
 		final int x = this.getX(), y = this.getY(), w = this.width, h = this.height, lh = this.lineH();
 		g.fill(x, y, x + w, y + h, 0xFF000000);
 		// bevel
-		g.fill(x - 1, y - 1, x + w + 1, y, 0xFF4D4D4D);
-		g.fill(x - 1, y - 1, x, y + h, 0xFF4D4D4D);
-		g.fill(x - 1, y + h, x + w + 1, y + h + 1, 0xFFFFFFFF);
-		g.fill(x + w, y - 1, x + w + 1, y + h + 1, 0xFFFFFFFF);
+		com.tomevoll.routerreborn.gui.framework.client.GuiDraw.border3D(g, x, y, w, h, true, false);
 
 		this.canScollUp = this.startindex > 0;
 		this.canScrollDown = false;

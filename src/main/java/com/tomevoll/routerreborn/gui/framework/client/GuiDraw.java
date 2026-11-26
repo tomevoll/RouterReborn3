@@ -43,18 +43,33 @@ public final class GuiDraw {
 		g.fill(x, y, x + w, y + h, color);
 	}
 
-	/** Bevelled frame like the old GUI: sunken = dark top/left, light bottom/right. */
+	/**
+	 * Bevelled frame like the old GUI: sunken = dark top/left, light bottom/right. Lines are half a GUI pixel wide, as in
+	 * the original (it drew them at 0.5 scale).
+	 */
 	public static void border3D(GuiGraphicsExtractor g, int x, int y, int w, int h, boolean sunken, boolean filled) {
 		if (filled)
 			g.fill(x, y, x + w, y + h, SLOT_BG);
 		final int tl = sunken ? DARK_BORDER : LIGHT_BORDER;
 		final int br = sunken ? LIGHT_BORDER : DARK_BORDER;
-		g.fill(x - 1, y - 1, x + w, y, tl);
-		g.fill(x - 1, y - 1, x, y + h, tl);
-		g.fill(x, y + h, x + w + 1, y + h + 1, br);
-		g.fill(x + w, y, x + w + 1, y + h + 1, br);
-		g.fill(x - 1, y + h, x, y + h + 1, CORNER_BORDER);
-		g.fill(x + w, y - 1, x + w + 1, y, CORNER_BORDER);
+		g.pose().pushMatrix();
+		g.pose().scale(0.5f, 0.5f);
+		final int x1 = x * 2, y1 = y * 2, x2 = x1 + w * 2, y2 = y1 + h * 2;
+		g.fill(x1 - 1, y1 - 1, x2, y1, tl);
+		g.fill(x1 - 1, y1 - 1, x1, y2, tl);
+		g.fill(x1, y2, x2 + 1, y2 + 1, br);
+		g.fill(x2, y1, x2 + 1, y2 + 1, br);
+		g.fill(x1 - 1, y2, x1, y2 + 1, CORNER_BORDER);
+		g.fill(x2, y1 - 1, x2 + 1, y1, CORNER_BORDER);
+		g.pose().popMatrix();
+	}
+
+	/** Rectangle outline with half-GUI-pixel lines (inside the given box). */
+	public static void thinOutline(GuiGraphicsExtractor g, int x, int y, int w, int h, int color) {
+		g.pose().pushMatrix();
+		g.pose().scale(0.5f, 0.5f);
+		g.outline(x * 2, y * 2, w * 2, h * 2, color);
+		g.pose().popMatrix();
 	}
 
 	/** Frame drawn behind a slot at slot coordinates (sx, sy). */
@@ -64,7 +79,10 @@ public final class GuiDraw {
 
 	public static void filledRect(GuiGraphicsExtractor g, int x, int y, int w, int h, int border, int fill) {
 		g.fill(x, y, x + w, y + h, fill);
-		g.outline(x - 1, y - 1, w + 2, h + 2, border);
+		g.pose().pushMatrix();
+		g.pose().scale(0.5f, 0.5f);
+		g.outline(x * 2 - 1, y * 2 - 1, w * 2 + 2, h * 2 + 2, border);
+		g.pose().popMatrix();
 	}
 
 	/** Vertical energy bar filling bottom-up. */

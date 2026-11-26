@@ -52,7 +52,7 @@ public class FlatButton extends AbstractButton {
 		final int x = this.getX(), y = this.getY(), w = this.width, h = this.height;
 		final boolean hovered = this.isHovered();
 		if (this.enabled && this.selected)
-			g.fill(x - 1, y - 1, x + w + 1, y + h + 1, 0xFF00FF66);
+			GuiDraw.thinOutline(g, x - 1, y - 1, w + 2, h + 2, 0xFF00FF66);
 
 		int fill, line;
 		if (!this.enabled) {
@@ -66,7 +66,7 @@ public class FlatButton extends AbstractButton {
 			line = 0xFF333333;
 		}
 		g.fill(x, y, x + w, y + h, fill);
-		g.outline(x, y, w, h, line);
+		GuiDraw.thinOutline(g, x, y, w, h, line);
 
 		if (this.xIndex > -1 && this.yIndex > -1) {
 			final float u = this.xIndex * CELL, v = this.yIndex * CELL;
