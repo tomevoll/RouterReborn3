@@ -45,8 +45,12 @@ public class ItemFilter extends AbstractConduitConnector {
 		for (int i = 0; i < 9; i++) {
 			final ItemStack it = this.slots[i];
 			if (!it.isEmpty()) {
-				if (this.useOreDict)
-					return TransferHelper.oredictMatch(it, item);
+				// tag ("ore dictionary") matching: check every filter slot, not just the first one (old bug)
+				if (this.useOreDict) {
+					if (TransferHelper.oredictMatch(it, item))
+						return this.whiteList;
+					continue;
+				}
 				if (it.getItem() == item.getItem())
 					if (!this.useMeta)
 						return this.whiteList;

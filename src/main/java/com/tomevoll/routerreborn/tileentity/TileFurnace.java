@@ -7,7 +7,7 @@ import org.jspecify.annotations.Nullable;
 import com.tomevoll.routerreborn.ModBlocks;
 import com.tomevoll.routerreborn.gui.block.modules.ModuleProcess;
 import com.tomevoll.routerreborn.gui.framework.GuiModule;
-import com.tomevoll.routerreborn.tileentity.abstracttiles.AbstractTileMachine;
+import com.tomevoll.routerreborn.tileentity.abstracttiles.AbstractIOMachine;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -22,11 +22,8 @@ import net.minecraft.world.item.crafting.SingleRecipeInput;
 import net.minecraft.world.level.block.state.BlockState;
 
 /** Electric furnace: smelts slot 0 into slot 1; the item being smelted is moved to the hidden slot 2. */
-public class TileFurnace extends AbstractTileMachine {
+public class TileFurnace extends AbstractIOMachine {
 
-	private static final int[]	bottomSlot		= new int[] { 1 };
-	private static final int[]	sideSlot		= new int[] { 0, 1 };
-	private static final int[]	topSlot			= new int[] { 0, 1 };
 
 	private static final int	INPUT_SLOT		= 0;
 	private static final int	OUTPUT_SLOT		= 1;
@@ -34,18 +31,6 @@ public class TileFurnace extends AbstractTileMachine {
 
 	public TileFurnace(BlockPos pos, BlockState state) {
 		super(ModBlocks.FURNACE_TILE.get(), pos, state, RecipeType.SMELTING, 3, 200, 20000, ENERGY_TYPE.CONSUMER, 40);
-	}
-
-	@Override
-	public boolean canTakeItemThroughFace(int index, ItemStack stack, Direction direction) {
-		return true;
-	}
-
-	@Override
-	public boolean canPlaceItemThroughFace(int index, ItemStack itemStackIn, @Nullable Direction direction) {
-		if (index == PROCESS_SLOT)
-			return false;
-		return this.canPlaceItem(index, itemStackIn);
 	}
 
 	private ItemStack getResult(@Nullable RecipeHolder<? extends AbstractCookingRecipe> recipe, ItemStack input) {
@@ -88,15 +73,6 @@ public class TileFurnace extends AbstractTileMachine {
 	@Override
 	public int getContainerSize() {
 		return this.slots.size() - 1; // dont show processing slot
-	}
-
-	@Override
-	public int[] getSlotsForFace(Direction side) {
-		return switch (side) {
-		case UP -> topSlot;
-		case DOWN -> bottomSlot;
-		default -> sideSlot;
-		};
 	}
 
 	@Override
@@ -152,6 +128,7 @@ public class TileFurnace extends AbstractTileMachine {
 	@Override
 	protected void registerModules(List<GuiModule> modules, @Nullable Direction side, Player player) {
 		modules.add(new ModuleProcess(null));
+		this.addIOModules(modules);
 	}
 
 	/** The item being smelted was already taken from the input slot, so look its recipe up again after loading. */

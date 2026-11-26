@@ -7,7 +7,7 @@ import org.jspecify.annotations.Nullable;
 import com.tomevoll.routerreborn.ModBlocks;
 import com.tomevoll.routerreborn.gui.block.modules.ModuleProcess;
 import com.tomevoll.routerreborn.gui.framework.GuiModule;
-import com.tomevoll.routerreborn.tileentity.abstracttiles.AbstractTileMachine;
+import com.tomevoll.routerreborn.tileentity.abstracttiles.AbstractIOMachine;
 import com.tomevoll.routerreborn.util.PulverizerRecipes;
 
 import net.minecraft.core.BlockPos;
@@ -21,10 +21,8 @@ import net.minecraft.world.level.block.state.BlockState;
  * Electric pulverizer (from the 1.9 version): grinds slot 0 into slot 1 using {@link PulverizerRecipes}. Works like the
  * electric furnace: the item being ground is moved to the hidden slot 2. 30 ticks per item (as in 1.9), 40 RF/tick.
  */
-public class TilePulverizer extends AbstractTileMachine {
+public class TilePulverizer extends AbstractIOMachine {
 
-	private static final int[]	bottomSlot		= new int[] { 1 };
-	private static final int[]	sideSlot		= new int[] { 0, 1 };
 
 	private static final int	INPUT_SLOT		= 0;
 	private static final int	OUTPUT_SLOT		= 1;
@@ -95,16 +93,6 @@ public class TilePulverizer extends AbstractTileMachine {
 	}
 
 	@Override
-	public boolean canTakeItemThroughFace(int index, ItemStack stack, Direction direction) {
-		return index == OUTPUT_SLOT;
-	}
-
-	@Override
-	public boolean canPlaceItemThroughFace(int index, ItemStack stack, @Nullable Direction direction) {
-		return index == INPUT_SLOT && this.canPlaceItem(index, stack);
-	}
-
-	@Override
 	public boolean canPlaceItem(int index, ItemStack stack) {
 		if (index == INPUT_SLOT)
 			return PulverizerRecipes.hasRecipe(stack);
@@ -114,11 +102,6 @@ public class TilePulverizer extends AbstractTileMachine {
 	@Override
 	public int getContainerSize() {
 		return this.slots.size() - 1; // dont show processing slot
-	}
-
-	@Override
-	public int[] getSlotsForFace(Direction side) {
-		return side == Direction.DOWN ? bottomSlot : sideSlot;
 	}
 
 	@Override
@@ -135,5 +118,6 @@ public class TilePulverizer extends AbstractTileMachine {
 	@Override
 	protected void registerModules(List<GuiModule> modules, @Nullable Direction side, Player player) {
 		modules.add(new ModuleProcess(null));
+		this.addIOModules(modules);
 	}
 }
